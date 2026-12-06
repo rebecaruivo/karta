@@ -478,6 +478,15 @@ Pergunta de produto: quanto custa, em dinheiro, cada coisa que o Karta faz com I
 
 ---
 
+## Banco de áudios (03/12)
+A medição de custo mostrou que a voz é 80% do custo de um baralho. A resposta foi reaproveitar as gravações como já se reaproveitavam as palavras: cada texto (com a mesma voz) é gravado uma vez, guardado no Vercel Blob e entregue a qualquer pessoa sem chamar o Gemini.
+
+- **Decisões:** a chave não inclui o modelo que gerou (qualquer gravação boa serve); só entra no banco texto que já está no banco de palavras, o que impede usar a rota para guardar texto qualquer; o envio ao Blob acontece depois da resposta, para a pessoa não esperar; qualquer falha desliga só o reaproveitamento, nunca o áudio.
+- **Efeito colateral bom:** quem não tem chave do Gemini passa a receber áudios que já existem, e quem tem conta recupera os áudios em outro aparelho sem gastar cota.
+- **Testes:** `npm run testar:audios` (chave, encontrou/não encontrou, só texto do banco de palavras, falhas que não quebram).
+
+---
+
 ## Próximas etapas
 - [x] Áudio de cada carta (Gemini TTS, com a voz do navegador como plano B)
 - [x] Exportação `.apkg` para o Anki

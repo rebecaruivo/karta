@@ -67,6 +67,18 @@ O que a medição mostrou:
 3. **O problema do Módulo 1 é o tempo, não o custo.** O 3.5 Flash passou do limite de 45 segundos e o app caiu para o modelo reserva (Flash-Lite), que respondeu, mas com 7 palavras em vez de 10 (50 s no total). O custo medido do Módulo 1 é, portanto, o do reserva; com o 3.5 Flash seria algumas vezes maior por causa do "pensamento", e ainda assim centavos. Próximo passo: limitar o pensamento do Módulo 1 (`thinkingBudget`) e medir de novo qualidade, tempo e custo.
 4. **Escala.** Mil baralhos completos por mês custariam cerca de R$ 66 no plano pago. Com o banco de palavras, as palavras repetidas saem de graça.
 
+## Banco de áudios: atacando os 80% (03/12)
+
+Com a medição apontando a voz como 80% do custo, as gravações passaram a ser reaproveitadas como as palavras ([`lib/v2/bancoAudios.js`](../lib/v2/bancoAudios.js)):
+
+- **Chave:** idioma + texto exato + voz + versão. O modelo que gerou não entra na chave, porque qualquer gravação boa do mesmo texto com a mesma voz serve.
+- **Fluxo na rota `/api/voz`:** procura a chave; se achar, devolve a gravação guardada (custo zero, sem chamar o Gemini e sem precisar de chave). Se não achar, gera, responde e só depois guarda (`after`), para a pessoa não esperar o envio.
+- **Só entra o que é do banco de palavras** (a palavra, a leitura em kana ou a frase). Ninguém consegue usar a rota para guardar um texto qualquer.
+- **Onde:** arquivos no Vercel Blob (grátis até 1 GB e 2.000 envios por mês no plano Hobby); chave e endereço no Postgres. Se o limite estourar, o áudio continua sendo gerado normalmente.
+- **No painel:** gravações reaproveitadas aparecem com custo zero e entram na economia do banco.
+
+Efeito esperado: quando a palavra vem do banco, a frase vem igual, então as duas gravações também vêm do banco. Um baralho só com palavras já conhecidas cai de R$ 0,07 para quase zero.
+
 ## Como medir de novo
 
 `npm run medir:custo` cria um baralho de verdade (sem salvar nada) com os mesmos módulos do app e mede cada etapa: Módulo 1, Módulo 2 sem o banco (o pior caso) e as duas gravações de uma palavra. O resultado fica em `prototipos/custo-AAAA-MM-DD.json`.
