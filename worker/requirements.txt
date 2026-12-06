@@ -1,6 +1,7 @@
 # Worker da faceta de imagem (worker/imagens.py). O PyTorch vem do índice "cpu" (ver o workflow).
 torch
-sentence-transformers>=6.1
+torchvision  # o processador de imagem do EmbeddingGemma 2 exige
+sentence-transformers[image]>=6.1
 transformers
 pillow
 google-genai
