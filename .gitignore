@@ -20,3 +20,6 @@ v1-python/audios_temp/
 public/sqljs/
 # Saída do teste da exportação
 amostra*.apkg
+
+# Ambiente Python para testar o EmbeddingGemma 2 no computador
+.venv-gemma/

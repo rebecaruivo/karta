@@ -487,6 +487,61 @@ A medição de custo mostrou que a voz é 80% do custo de um baralho. A resposta
 
 ---
 
+## Faceta de imagem: primeiro protótipo (05/12)
+Ideia: para cada palavra, buscar as 5 primeiras fotos na Pexels (a busca vem da primeira versão do Gabriel) e deixar um embedding multimodal (Gemini Embedding 2) escolher a melhor. Antes de construir, um protótipo com 40 palavras de propósito variadas (12 concretas, 10 ambíguas, 7 ações, 11 abstratas), rotuladas às cegas: as fotos apareciam sem nota e sem dizer qual tinha sido escolhida.
+
+| Jeito de escolher | A foto mostrada serve |
+|---|---|
+| 1ª foto da Pexels (referência) | 70% (28 de 40) |
+| Embedding da foto × texto em português | 75% (30) |
+| Embedding da foto × busca em inglês | 78% (31) |
+| Embedding da descrição escrita (alt) × texto | 73% (29) |
+| Teto: alguma das 5 serve | 93% (37) |
+
+- **Nas concretas, o embedding resolve:** a 1ª foto servia em 8 de 12; a escolhida, em 12 de 12 (bicicleta, relógio, cozinha e ovo corrigidos, nenhuma piora).
+- **Nas abstratas, piora:** 5 de 11 com a 1ª foto, 3 de 11 com o embedding (perdeu "ideia", "saudade" e "importante"). Semelhança com o texto não é o mesmo que "ajuda a lembrar" quando a palavra não tem imagem literal.
+- **Nota mínima quase não ajudou:** só 3 palavras não tinham nenhuma foto boa, então "abstrata = sem foto" também não se confirmou. Em 8 das 11 abstratas, pelo menos uma das 5 fotos servia.
+- **Cuidado com a amostra:** 40 palavras, uma pessoa rotulando. A diferença nas concretas (4 a 0) é consistente; o resto (2 a 3 palavras) ainda pode ser acaso.
+- **Custo:** US$ 0,024 para as 40 palavras (≈ R$ 0,003 por palavra), uma vez por palavra, já que a escolha vai para o banco compartilhado.
+- **O que fica em aberto:** a distância entre 78% e o teto de 93% está quase toda nas abstratas. Próximo teste: um juiz de IA que vê as 5 fotos e escolhe (ou diz "nenhuma"), comparado nas mesmas 40 palavras, com os mesmos rótulos.
+
+**Segundo teste: juiz de IA.** Um modelo (Flash-Lite) vê as fotos e escolhe a que ajuda a lembrar a palavra, ou responde "nenhuma". Mesmas 40 palavras, mesmas fotos, mesmos rótulos. Aqui a métrica é o acerto geral: mostrar uma foto boa, ou não mostrar nada quando nenhuma servia.
+
+| Jeito de escolher | Acerto geral | Abstratas certas |
+|---|---|---|
+| 1ª foto da Pexels | 70% | 5 de 11 |
+| Embedding (foto × busca em inglês) | 78% | 4 de 11 |
+| **Juiz vendo as 5 fotos** | **88%** | **9 de 11** |
+| Embedding escolhe 3, juiz decide | 90% | |
+| Cascata (embedding quando confiante, juiz na dúvida) | 88% | (juiz chamado em 38 de 40) |
+
+- **O juiz resolveu as abstratas:** 9 de 11, contra 4 do embedding. Ele avalia "isso ajuda a lembrar?", e não "isso se parece com o texto?".
+- **A cascata não economizou nada:** o embedding quase nunca teve folga entre a melhor e a segunda nota, então o juiz foi chamado em 38 de 40 palavras.
+- **Embedding + juiz ganhou por 1 palavra (90% × 88%)**, o que, com 40 palavras, é empate, e custa dois modelos em vez de um.
+- **Decisão: juiz sozinho, vendo as 5 fotos.** A hipótese inicial era o embedding; os dados mostraram que ele não é necessário. Mais simples, um modelo só, e 18 pontos acima da 1ª foto.
+- **Custo:** US$ 0,0015 por palavra (≈ R$ 0,008), cerca de 2,5 vezes o embedding, e paga uma vez por palavra graças ao banco compartilhado. Próxima economia a testar: mandar as fotos em resolução baixa ao juiz.
+- **Cuidado:** a instrução do juiz foi escrita depois de ver onde o embedding falhava, nas mesmas 40 palavras. Antes de confiar no número, vale confirmar numa segunda lista nova.
+
+**Revisão da decisão (06/12): embedding filtra, juiz decide.** Abrindo as respostas, as duas variantes do juiz discordaram em só 3 palavras, e o custo empatou: juiz com 5 fotos US$ 0,0018 por palavra; embedding das 5 (US$ 0,0006) + juiz com 3 (US$ 0,0011) = US$ 0,0017. Como o embedding se paga e permite olhar mais fotos no futuro sem o juiz ficar mais caro, a escolha passou a ser **embedding separa as 3 melhores e o juiz decide**.
+
+**Terceiro teste: EmbeddingGemma 2 no lugar do Gemini Embedding 2.** É aberto, roda no computador (custo zero) e também põe texto e imagem no mesmo espaço. Mesmas fotos, mesmos rótulos.
+
+| | Gemini Embedding 2 | EmbeddingGemma 2 |
+|---|---|---|
+| Foto de maior nota serve (busca em inglês) | 78% | 75% |
+| Foto de maior nota serve (texto em português) | 75% | 65% |
+| Foto boa entre as 3 que vão ao juiz | 37 de 37 | 37 de 37 |
+| Foto boa entre as 2 primeiras | 34 de 37 | 36 de 37 |
+| **Embedding escolhe 3 + juiz decide** | 90% | **95%** |
+
+- Escolhendo sozinho, o Gemma fica um pouco atrás (e bem atrás em português, mas a busca é sempre em inglês). Como filtro para o juiz, que é o papel dele no app, empata ou passa: as 3 fotos que ele separa levaram o juiz a 95%.
+- A métrica certa depende do papel do componente: medir o embedding pela foto que ele escolheria sozinho subestimava o Gemma.
+- No processador (WSL, sem placa de vídeo), `float32` foi muito mais rápido que `bfloat16`, que o processador precisa simular.
+- **Decisão: EmbeddingGemma 2 como filtro.** Ele não roda nas funções da Vercel, então vai precisar de um serviço próprio, com o Gemini Embedding 2 como reserva quando esse serviço estiver fora do ar.
+- Cuidado com a amostra: 95% contra 90% são 2 palavras em 40. A direção é boa e o custo é zero, mas a confirmação vem com uma lista nova.
+
+---
+
 ## Próximas etapas
 - [x] Áudio de cada carta (Gemini TTS, com a voz do navegador como plano B)
 - [x] Exportação `.apkg` para o Anki

@@ -22,6 +22,7 @@
     "testar:imagens": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/testar-imagens.mjs",
     "prototipo:imagens": "node --env-file=.env.local --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/prototipo-imagens.mjs",
     "avaliar:imagens": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/avaliar-imagens.mjs",
+    "juiz:imagens": "node --env-file=.env.local --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/juiz-imagens.mjs",
     "medir:custo": "node --env-file=.env.local --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/medir-custo.mjs"
   },
   "dependencies": {
