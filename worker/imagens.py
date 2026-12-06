@@ -109,6 +109,7 @@ class Producao:
         self.cliente = genai.Client(api_key=segredo("GEMINI_API_KEY"))
         self.chave_pexels = segredo("PEXELS_API_KEY")
         self._modelo_emb = None
+        self._fotos_baixadas: dict[str, tuple[bytes, str]] = {}
 
     # Pexels
     def buscar_fotos(self, termo: str) -> list[dict]:
@@ -127,9 +128,12 @@ class Producao:
         } for f in dados.get("photos", [])]
 
     def _baixar(self, url: str) -> tuple[bytes, str]:
-        req = urllib.request.Request(url, headers={"User-Agent": "karta-worker"})
-        with urllib.request.urlopen(req, timeout=20) as r:
-            return r.read(), r.headers.get("Content-Type", "image/jpeg")
+        # Baixa uma vez só (com tempo-limite) e reaproveita no embedding e no juiz
+        if url not in self._fotos_baixadas:
+            req = urllib.request.Request(url, headers={"User-Agent": "karta-worker"})
+            with urllib.request.urlopen(req, timeout=20) as r:
+                self._fotos_baixadas[url] = (r.read(), r.headers.get("Content-Type", "image/jpeg"))
+        return self._fotos_baixadas[url]
 
     # EmbeddingGemma 2 (no processador: float32 é bem mais rápido que bfloat16)
     def notas(self, termo: str, fotos: list[dict]) -> list[float]:
@@ -142,7 +146,11 @@ class Producao:
             )
         m = self._modelo_emb
         texto = m.encode([termo], prompt_name="SearchQuery")
-        imagens = m.encode([{"image": f["url"]} for f in fotos])
+        # A foto vai já aberta: passar a URL deixava o download por conta da biblioteca, sem tempo-limite
+        from io import BytesIO
+        from PIL import Image
+        abertas = [Image.open(BytesIO(self._baixar(f["url"])[0])).convert("RGB") for f in fotos]
+        imagens = m.encode([{"image": img} for img in abertas])
         return [float(x) for x in m.similarity(texto, imagens)[0]]
 
     # Gemini
@@ -241,10 +249,12 @@ def processar(conn, deps, palavras: list[dict]) -> dict:
     for p in palavras:
         termo = termos.get(p["chave"]) or p.get("significado") or p["gloss"]
         try:
+            t0 = time.time()
+            print(f"… {p['gloss']} → {termo}")
             e = escolher_foto(p, termo, deps)
             gravar(conn, p, e, e.uso.somar(parte))
             feitos += 1
-            print(f"✓ {p['gloss']} → {termo}: {'foto ' + str(e.foto['id']) if e.foto else 'nenhuma'}")
+            print(f"✓ {p['gloss']}: {'foto ' + str(e.foto['id']) if e.foto else 'nenhuma'} ({time.time() - t0:.0f} s)")
         except LimitePexels:
             print("Limite por hora da Pexels: o resto fica para a próxima rodada.")
             break
@@ -256,6 +266,8 @@ def processar(conn, deps, palavras: list[dict]) -> dict:
 
 
 def main() -> None:
+    # Sem isto, no GitHub Actions o print só aparece quando o processo termina
+    sys.stdout.reconfigure(line_buffering=True)
     conn = conectar()
     if "--contar" in sys.argv:
         print(len(pendentes(conn, 1000)))
