@@ -13,6 +13,7 @@ import { obterFacetasPadrao } from "@/lib/preferencias";
 import { FACETAS_PADRAO, cartasPorPalavra } from "@/lib/v2/pontes";
 import EscolhaFacetas, { resumoFacetas } from "@/components/v2/EscolhaFacetas";
 import { somarCustos } from "@/lib/v2/custos";
+import { completarImagensDoBaralho } from "@/lib/v2/buscarImagens";
 import { IDIOMAS_V2_LISTA, IDIOMA_PADRAO, idiomaV2, classeEscrita } from "@/lib/v2/idiomas.js";
 
 const CHAVE_ULTIMO_IDIOMA = "karta:v2:ultimo-idioma";
@@ -184,6 +185,12 @@ export default function NovoBaralhoV2() {
           custo_usd: total.usd, custo_m1_usd: m1.usd, custo_m2_usd: m2.usd, tokens: total.tokens, custo_estimado: total.estimado,
         },
       });
+      // Imagens: as já escolhidas chegam agora; as outras vão para a fila do worker e o baralho completa depois.
+      // Falhar aqui não impede o baralho de abrir.
+      if (facetas.includes("IMAGE")) {
+        setEtapa("Buscando imagens…");
+        try { await completarImagensDoBaralho(repo, deck); } catch (e) { console.error("[imagens]", e); }
+      }
       router.push(`/baralho/${deck.id}${dados.doBanco ? `?doBanco=${dados.doBanco}` : ""}`);
     } catch (err) {
       setErro(err.message);

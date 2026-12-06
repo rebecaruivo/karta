@@ -103,8 +103,8 @@ class Producao:
     def __init__(self):
         from google import genai
         self.genai = genai
-        self.cliente = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-        self.chave_pexels = os.environ["PEXELS_API_KEY"]
+        self.cliente = genai.Client(api_key=segredo("GEMINI_API_KEY"))
+        self.chave_pexels = segredo("PEXELS_API_KEY")
         self._modelo_emb = None
 
     # Pexels
@@ -173,11 +173,17 @@ class Producao:
         return indice, str(r.get("motivo", ""))[:300], uso
 
 
+def segredo(nome: str) -> str:
+    """Lê um segredo do ambiente sem espaços nem quebra de linha nas pontas
+    (colar no GitHub costuma trazer um Enter no fim, e o psycopg recusa "sslmode=require\\n")."""
+    return os.environ[nome].strip()
+
+
 # ── Banco ────────────────────────────────────────────────────────────────────
 
 def conectar():
     import psycopg
-    return psycopg.connect(os.environ["DATABASE_URL"], autocommit=True)
+    return psycopg.connect(segredo("DATABASE_URL"), autocommit=True)
 
 
 def pendentes(conn, limite: int = LOTE) -> list[dict]:

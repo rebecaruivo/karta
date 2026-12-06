@@ -1,7 +1,7 @@
 "use client";
 // v2 · Tela do baralho: palavras, alertas da IA, prévia das cartas e edição
 // (acrescentar palavras, corrigir uma palavra, gerar uma palavra de novo — seções 3.3 e 6.4)
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { obterRepo, facetasDe } from "@/lib/v2/cliente";
@@ -14,6 +14,7 @@ import { separarPorGloss, separarRepetidas, escritasDoBaralho } from "@/lib/v2/e
 import { cabecalhosComChave } from "@/lib/chave";
 import { registrarEvento } from "@/lib/v2/eventos";
 import { somarCustos } from "@/lib/v2/custos";
+import { completarImagensDoBaralho } from "@/lib/v2/buscarImagens";
 import { exportarApkgV2 } from "@/lib/v2/exportarApkg";
 import { facetasDoBaralho, cartasPorPalavra } from "@/lib/v2/pontes";
 import { resumoFacetas } from "@/components/v2/EscolhaFacetas";
@@ -254,7 +255,7 @@ const NOMES = [
   ["WORD_TO_MEANING", "Palavra → Significado"],
 ];
 
-function Previa({ palavra, cartas, comAudio }) {
+function Previa({ palavra, cartas, comAudio, comImagem }) {
   const [viradas, setViradas] = useState({});
   const pontes = new Set(cartas.map((c) => c.bridge_template_id));
   return (
@@ -262,7 +263,7 @@ function Previa({ palavra, cartas, comAudio }) {
       {NOMES.filter(([id]) => pontes.has(id)).map(([id, nome]) => (
         <div key={id}>
           <div className="v2-rotulo-ponte">{nome}</div>
-          <Carta ponte={id} palavra={palavra} virada={!!viradas[id]} autoTocar={false} comAudio={comAudio}
+          <Carta ponte={id} palavra={palavra} virada={!!viradas[id]} autoTocar={false} comAudio={comAudio} comImagem={comImagem}
             aoVirar={() => setViradas((v) => ({ ...v, [id]: !v[id] }))} />
         </div>
       ))}
@@ -286,6 +287,7 @@ export default function BaralhoV2() {
   const [corrigindo, setCorrigindo] = useState([]); // concept ids com o painel de correção aberto
   const [mensagem, setMensagem] = useState(null);
   const [exportando, setExportando] = useState(false);
+  const [imagens, setImagens] = useState(null); // { pendentes, prontas, ... } ou { erro }
 
   const carregar = async () => {
     const repo = await obterRepo();
@@ -293,6 +295,33 @@ export default function BaralhoV2() {
     setPendentes((await repo.audiosPendentes(id)).length);
   };
   useEffect(() => { carregar(); setModoAudio(obterModoAudio()); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Imagens: pergunta pelas pendentes ao abrir (ou ao ligar a imagem) e, enquanto houver fila,
+  // de novo a cada 45 s (o worker leva alguns minutos). Para sozinho depois de ~30 min.
+  const comImagemAqui = Boolean(dados?.deck && facetasDoBaralho(dados.deck).includes("IMAGE"));
+  const tentativasImagem = useRef(0);
+  useEffect(() => {
+    if (!comImagemAqui) { setImagens(null); return; }
+    let parar = false, timer = null;
+    tentativasImagem.current = 0;
+    const rodada = async () => {
+      if (parar) return;
+      try {
+        const repo = await obterRepo();
+        const d = await repo.carregarBaralho(id);
+        if (!d) return;
+        const r = await completarImagensDoBaralho(repo, d.deck);
+        if (parar) return;
+        setImagens(r);
+        if (r.prontas || r.semFoto) setDados(await repo.carregarBaralho(id));
+        if (r.pendentes > 0 && ++tentativasImagem.current < 40) timer = setTimeout(rodada, 45_000);
+      } catch (e) {
+        if (!parar) setImagens({ erro: e.message });
+      }
+    };
+    rodada();
+    return () => { parar = true; clearTimeout(timer); };
+  }, [id, comImagemAqui]);
 
   // Vindo da criação: avisa quantas palavras vieram do banco de palavras (?doBanco=N)
   useEffect(() => {
@@ -318,6 +347,7 @@ export default function BaralhoV2() {
   const facetas = facetasDoBaralho(deck);
   const comAudio = facetas.includes("AUDIO");
   const comFrase = facetas.includes("SENTENCE");
+  const comImagem = facetas.includes("IMAGE");
   const porPalavra = cartasPorPalavra(facetas);
 
   function sairDaSelecao() { setSelecionando(false); setSelecionadas(new Set()); }
@@ -361,14 +391,14 @@ export default function BaralhoV2() {
   }
   // Ligar/desligar uma faceta opcional (áudio ou frase) neste baralho. Nada é apagado: as cartas ficam suspensas
   // e voltam com o histórico quando a faceta é ligada de novo.
-  const NOMES_FACETA = { AUDIO: "os exercícios de áudio", SENTENCE: "as frases de exemplo" };
+  const NOMES_FACETA = { AUDIO: "os exercícios de áudio", SENTENCE: "as frases de exemplo", IMAGE: "as imagens" };
   async function alternarFaceta(tipo) {
     const ligar = !facetas.includes(tipo);
     const depois = ligar ? [...facetas, tipo] : facetas.filter((t) => t !== tipo);
     const nome = NOMES_FACETA[tipo];
     const texto = `${ligar ? "Ligar" : "Desligar"} ${nome}? ${ligar
-      ? "As cartas voltam com o histórico que tinham, e palavras sem elas ganham as cartas que faltam."
-      : "As cartas que dependem disso ficam suspensas (nada é apagado). Dá para ligar de novo depois."} O baralho passa a ter ${cartasPorPalavra(depois)} carta(s) por palavra.`;
+      ? (tipo === "IMAGE" ? "Cada palavra ganha uma foto escolhida por IA; elas chegam alguns minutos depois, e palavras sem foto boa ficam sem." : "As cartas voltam com o histórico que tinham, e palavras sem elas ganham as cartas que faltam.")
+      : "As cartas que dependem disso ficam suspensas (nada é apagado). Dá para ligar de novo depois."} O baralho passa a ter ${depois.includes("IMAGE") ? "até " : ""}${cartasPorPalavra(depois)} carta(s) por palavra.`;
     if (!window.confirm(texto)) return;
     const r = await (await obterRepo()).definirFacetas(deck.id, { [tipo]: ligar });
     const partes = [];
@@ -428,6 +458,10 @@ export default function BaralhoV2() {
                   <strong>{comAudio ? "Desligar exercícios de áudio" : "Ligar exercícios de áudio"}</strong>
                   <span className="mu">{comAudio ? "As cartas de escuta ficam suspensas" : "Voltam as cartas de escuta e pronúncia"}</span>
                 </button>
+                <button role="menuitem" onClick={() => { setMenuEditar(false); alternarFaceta("IMAGE"); }}>
+                  <strong>{comImagem ? "Desligar imagens" : "Ligar imagens"}</strong>
+                  <span className="mu">{comImagem ? "As cartas de imagem ficam suspensas" : "Uma foto por palavra, escolhida por IA"}</span>
+                </button>
                 <button role="menuitem" className="v2-perigo" onClick={() => { setMenuEditar(false); excluirBaralho(); }}>
                   <strong>Excluir baralho</strong><span className="mu">Apaga o baralho e todas as cartas</span>
                 </button>
@@ -444,7 +478,9 @@ export default function BaralhoV2() {
         </p>
       )}
       {avisoAudio && <div className="erro" style={{ marginBottom: 20 }}>{avisoAudio}</div>}
-      {porPalavra < 7 && <p className="mu" style={{ marginBottom: 16 }}>Baralho {[!comFrase && "sem frases de exemplo", !comAudio && "sem exercícios de áudio"].filter(Boolean).join(" e ")}: {resumoFacetas(facetas).toLowerCase()}</p>}
+      {comImagem && imagens?.pendentes > 0 && <p className="mu" style={{ marginBottom: 16 }}>Escolhendo as imagens de {imagens.pendentes} palavra(s). Elas chegam em alguns minutos; esta página atualiza sozinha.</p>}
+      {comImagem && imagens?.erro && <p className="mu" style={{ marginBottom: 16 }}>⚠ {imagens.erro}</p>}
+      {(!comFrase || !comAudio) && <p className="mu" style={{ marginBottom: 16 }}>Baralho {[!comFrase && "sem frases de exemplo", !comAudio && "sem exercícios de áudio"].filter(Boolean).join(" e ")}: {resumoFacetas(facetas).toLowerCase()}</p>}
 
       {mensagem && <div className="aviso" style={{ marginBottom: 16 }}>{mensagem}</div>}
       {acrescentando && <Acrescentar deck={deck} palavras={palavras} cartasPorPalavra={porPalavra} aoTerminar={terminouAcrescentar} aoFechar={() => setAcrescentando(false)} />}
@@ -503,7 +539,7 @@ export default function BaralhoV2() {
               <Corrigir key={p.concept.id} deck={deck} palavra={p} palavras={palavras} aoTerminar={terminouCorrecao(p.concept.id)}
                 aoFechar={() => setCorrigindo((l) => l.filter((x) => x !== p.concept.id))} />
             )}
-            {aberta === p.concept.id && <Previa palavra={p} cartas={cartasDaPalavra} comAudio={comAudio} />}
+            {aberta === p.concept.id && <Previa palavra={p} cartas={cartasDaPalavra} comAudio={comAudio} comImagem={comImagem} />}
           </div>
         );
       })}

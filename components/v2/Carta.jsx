@@ -154,8 +154,20 @@ const Leitura = ({ texto, cfg, frase = false }) => (
   <p className={`v2-sub v2-leitura ${cfg.escritaPropria ? "v2-cjk" : ""}`} lang={cfg.codigoVoz} style={{ fontSize: corpoDaLeitura(cfg, { frase }), lineHeight: 1.3, margin: 0 }}>{texto}</p>
 );
 
-function Faces({ ponte, f, virada, lenta, setLenta, auto, comAudio, cfg }) {
-  const { word, meaning, sentence, audioPalavra, audioFrase } = f;
+// Foto da faceta de imagem, com o crédito que a Pexels exige (fotógrafo + Pexels, com link)
+const Foto = ({ imagem, compacta = false }) => (
+  <figure className={`v2-foto ${compacta ? "v2-foto-compacta" : ""}`} onClick={parar}>
+    <img src={imagem.value} alt={imagem.metadata?.alt || ""} loading="lazy" />
+    <figcaption>
+      Foto: {imagem.metadata?.fotografo_url ? <a href={imagem.metadata.fotografo_url} target="_blank" rel="noreferrer">{imagem.metadata.fotografo}</a> : imagem.metadata?.fotografo}
+      {" · "}<a href={imagem.metadata?.pagina || "https://www.pexels.com"} target="_blank" rel="noreferrer">Pexels</a>
+    </figcaption>
+  </figure>
+);
+
+function Faces({ ponte, f, virada, lenta, setLenta, auto, comAudio, comImagem, cfg }) {
+  const { word, meaning, sentence, audioPalavra, audioFrase, imagem } = f;
+  const fotoPronta = comImagem && imagem?.status === "ready" && imagem.value ? imagem : null;
   // Baralhos antigos de inglês/francês/espanhol ainda têm IPA guardado; só mostra se o idioma usa leitura
   const leitura = cfg.temLeitura ? leituraParaExibir(leituraDe(word.metadata), cfg) : "";
   const leituraFrase = cfg.temLeitura ? leituraDe(sentence.metadata) : "";
@@ -205,7 +217,11 @@ function Faces({ ponte, f, virada, lenta, setLenta, auto, comAudio, cfg }) {
     };
     case "WORD_TO_MEANING": return {
       frente: { centro: <Escrita texto={word.value} cfg={cfg} /> },
-      verso: { centro: <><Significado texto={meaning.value} cfg={cfg} /><p className="v2-sub" lang="pt-BR" style={{ fontSize: 16, margin: 0 }}>{classeComGenero(word.metadata)}</p></> },
+      verso: { centro: <>{fotoPronta && <Foto imagem={fotoPronta} compacta />}<Significado texto={meaning.value} cfg={cfg} /><p className="v2-sub" lang="pt-BR" style={{ fontSize: 16, margin: 0 }}>{classeComGenero(word.metadata)}</p></> },
+    };
+    case "IMAGE_TO_WORD": return {
+      frente: { centro: imagem?.value ? <Foto imagem={imagem} /> : "?" },
+      verso: { centro: <><Escrita texto={word.value} cfg={cfg} />{temLeitura && <Leitura texto={leitura} cfg={cfg} />}<p className="v2-sub" lang="pt-BR" style={{ fontSize: 16, margin: 0 }}>{meaning.value}</p></> },
     };
     default: return { frente: { centro: "?" }, verso: { centro: "?" } };
   }
@@ -213,11 +229,11 @@ function Faces({ ponte, f, virada, lenta, setLenta, auto, comAudio, cfg }) {
 
 // autoTocar=false na prévia: senão as cartas com áudio na frente tocariam todas juntas
 // comAudio=false: baralho sem exercícios de áudio; somem também os botões "Ouvir frase" do verso
-export default function Carta({ ponte, palavra, virada, aoVirar, autoTocar = true, comAudio = true }) {
+export default function Carta({ ponte, palavra, virada, aoVirar, autoTocar = true, comAudio = true, comImagem = false }) {
   const [lenta, setLenta] = useState(false);
   const cfg = idiomaV2(palavra.concept.language);
   const f = facetasDe(palavra);
-  const { frente, verso } = Faces({ ponte, f, virada, lenta, setLenta, auto: autoTocar, comAudio, cfg });
+  const { frente, verso } = Faces({ ponte, f, virada, lenta, setLenta, auto: autoTocar, comAudio, comImagem, cfg });
   const instrucao = PONTE[ponte]?.instruction;
   const face = (lado, conteudo, oculta) => (
     <div className={`v2-face ${lado} v2-mc`} aria-hidden={oculta}>

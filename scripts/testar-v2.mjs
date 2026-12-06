@@ -265,7 +265,7 @@ async function testarRepositorio(nome, db) {
   console.log(`\n— Armazenamento (${nome})`);
   const repo = criarRepositorio(db);
   await repo.iniciar(); await repo.iniciar();
-  conferir((await repo.pontes()).length === 7, "catálogo de 7 pontes gravado uma vez só, mesmo iniciando duas vezes");
+  conferir((await repo.pontes()).length === 8, "catálogo de 8 pontes gravado uma vez só, mesmo iniciando duas vezes");
 
   const deck = await repo.criarBaralho({ name: "Comida", creation_mode: "words", target_language: "zh", level: "HSK 2" });
   const palavras = ["água", "chá"].map((g) => base(g));

@@ -32,6 +32,7 @@ export async function POST(request) {
       const novas = await banco.enfileirar(faltam);
       // Só acorda o worker se entrou coisa nova (as que já estavam na fila ele já vai pegar)
       if (novas) worker = await dispararWorker().catch((e) => ({ disparado: false, motivo: e?.message }));
+      if (worker && !worker.disparado) console.warn("[imagens] worker não foi acordado:", worker.motivo);
     }
     return Response.json({
       resultados: lista.map((p) => (prontas.has(p.chave) ? { id: p.id, pronta: true, ...prontas.get(p.chave) } : { id: p.id, pronta: false })),

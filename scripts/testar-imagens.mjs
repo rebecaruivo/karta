@@ -1,6 +1,10 @@
 // Testes da conta da avaliação de imagens (sem rede)
 import { escolher, melhorLimite, avaliar } from "../lib/v2/avaliacaoImagens.js";
 import { chaveImagem, dispararWorker } from "../lib/v2/imagens.js";
+import { criarRepositorio } from "../lib/v2/banco.js";
+import { adaptadorMemoria } from "../lib/v2/adaptadores.js";
+import { montarPalavraEnriquecida } from "../lib/v2/facetas.js";
+import { cartasPorPalavra } from "../lib/v2/pontes.js";
 
 let falhas = 0;
 const conferir = (ok, msg) => { console.log(`${ok ? "✓" : "✗"} ${msg}`); if (!ok) falhas++; };
@@ -67,6 +71,33 @@ let pedido = null;
 const r204 = await dispararWorker({ token: "t", repo: "dona/karta", fetchFn: async (url, op) => { pedido = { url, op }; return { status: 204 }; } });
 conferir(r204.disparado && pedido.url.endsWith("/repos/dona/karta/actions/workflows/imagens.yml/dispatches") && JSON.parse(pedido.op.body).ref === "main", "dispara o workflow imagens.yml no main");
 conferir((await dispararWorker({ token: "t", repo: "d/k", fetchFn: async () => ({ status: 403 }) })).motivo === "GitHub respondeu 403", "token sem permissão: não quebra, só registra o motivo");
+
+console.log("\n— Faceta de imagem no baralho (repositório em memória)");
+conferir(cartasPorPalavra(["AUDIO", "SENTENCE"]) === 7 && cartasPorPalavra(["AUDIO", "SENTENCE", "IMAGE"]) === 8, "com imagem, a palavra pode ter 8 cartas (sem imagem, as mesmas 7)");
+const repo = criarRepositorio(adaptadorMemoria()); await repo.iniciar();
+const boa = { lemma: "水", pinyin: "shuǐ", pos: "substantivo", meaning: "água", sentence: "我喝水。", target_in_sentence: "水", sentence_pinyin: "wǒ hē shuǐ.", sentence_translation: "Eu bebo água." };
+const deckImg = await repo.criarBaralho({ name: "Com imagem", creation_mode: "words", target_language: "zh", level: "HSK 1", facetas_opcionais: ["SENTENCE", "IMAGE"] });
+const pal = (g, ajuste = {}) => montarPalavraEnriquecida({ id: g, gloss: g, sense_hint: g === "banco" ? "assento" : null }, { ...boa, ...ajuste }, { deck_id: deckImg.id, language: "zh", origin: "user" });
+await repo.adicionarPalavras(deckImg.id, [pal("água"), pal("banco", { lemma: "长椅", target_in_sentence: "长椅", sentence: "我坐长椅。" })]);
+const pend = await repo.imagensPendentes(deckImg.id);
+conferir(pend.length === 2 && pend.find((p) => p.gloss === "banco").sense_hint === "assento" && pend[0].significado === "água", "palavras novas de um baralho com imagem ganham a faceta pendente, com sentido e significado");
+let b1 = await repo.carregarBaralho(deckImg.id);
+conferir(!b1.cartas.some((c) => c.bridge_template_id === "IMAGE_TO_WORD"), "sem foto ainda, nenhuma carta de imagem");
+const fotoBanco = { id: 9, url: "https://images.pexels.com/9.jpeg", fotografo: "Ana", pagina: "https://www.pexels.com/photo/9" };
+const idBanco = pend.find((p) => p.gloss === "banco").id, idAgua = pend.find((p) => p.gloss === "água").id;
+const rc = await repo.completarImagens(deckImg.id, [{ id: idBanco, foto: fotoBanco, motivo: "banco de praça" }, { id: idAgua, foto: null, motivo: "nenhuma" }]);
+conferir(rc.prontas === 1 && rc.semFoto === 1 && rc.criadas === 1, "foto escolhida vira a carta Imagem → palavra; 'nenhuma' não cria carta");
+b1 = await repo.carregarBaralho(deckImg.id);
+const facetaBanco = b1.palavras.flatMap((p) => p.facets).find((f) => f.id === idBanco);
+conferir(facetaBanco.status === "ready" && facetaBanco.value === fotoBanco.url && facetaBanco.metadata.fotografo === "Ana", "a faceta guarda o endereço e o crédito do fotógrafo");
+conferir((await repo.imagensPendentes(deckImg.id)).length === 0, "depois de completar, não há pendentes");
+conferir((await repo.completarImagens(deckImg.id, [{ id: idBanco, foto: fotoBanco }])).criadas === 0, "completar de novo não duplica cartas");
+
+const deckSem = await repo.criarBaralho({ name: "Sem imagem", creation_mode: "words", target_language: "zh", level: "HSK 1", facetas_opcionais: ["SENTENCE"] });
+await repo.adicionarPalavras(deckSem.id, [montarPalavraEnriquecida({ id: "x", gloss: "chá" }, boa, { deck_id: deckSem.id, language: "zh", origin: "user" })]);
+conferir((await repo.imagensPendentes(deckSem.id)).length === 0, "baralho sem imagem não ganha faceta de imagem");
+await repo.definirFacetas(deckSem.id, { IMAGE: true });
+conferir((await repo.imagensPendentes(deckSem.id)).length === 1, "ligar a imagem depois cria as facetas pendentes");
 
 console.log(falhas ? `\n${falhas} verificação(ões) falharam.` : "\nTodos os testes passaram.");
 process.exit(falhas ? 1 : 0);

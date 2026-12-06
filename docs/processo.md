@@ -540,9 +540,19 @@ Ideia: para cada palavra, buscar as 5 primeiras fotos na Pexels (a busca vem da 
 - **Decisão: EmbeddingGemma 2 como filtro.** Ele não roda nas funções da Vercel, então vai precisar de um serviço próprio, com o Gemini Embedding 2 como reserva quando esse serviço estiver fora do ar.
 - Cuidado com a amostra: 95% contra 90% são 2 palavras em 40. A direção é boa e o custo é zero, mas a confirmação vem com uma lista nova.
 
+**Do protótipo ao app (06/12): fila + worker no GitHub Actions.** O EmbeddingGemma não cabe numa função da Vercel, e os Spaces do Hugging Face com Gradio/Docker deixaram de ser grátis. O worker foi para o GitHub Actions:
+
+- O site não chama IA para imagem. A rota `/api/v2/imagens` consulta o banco compartilhado (`imagens_geradas`, chave pelo sentido da palavra, sem depender do idioma). O que falta entra em `imagens_fila`, e o site dispara o workflow pela API do GitHub (`workflow_dispatch`). Um cron de hora em hora pega o que tiver escapado.
+- O worker (`worker/imagens.py`) faz o pipeline completo: termo em inglês → 5 fotos da Pexels → EmbeddingGemma 2 separa 3 → juiz escolhe uma ou nenhuma. Uma palavra que já teve imagem escolhida não custa nada para o próximo baralho.
+- No app, a faceta Imagem é opcional. A palavra ganha uma faceta IMAGE "pendente", e a carta só nasce quando chega uma foto: Imagem → palavra (nova ponte) e uma foto pequena no verso de Palavra → significado. Se o juiz diz "nenhuma", a faceta fica como falha e nenhuma carta é criada. Por isso a contagem passa a ser "até N cartas".
+- A página do baralho confere a cada 45 s enquanto houver imagens pendentes. A foto sempre mostra o crédito do fotógrafo e da Pexels.
+- O custo do juiz entra no painel de custos ("Escolher a imagem de uma palavra"). A Pexels e o worker não custam nada.
+- A ponte de imagem não vai para o `.apkg` por enquanto.
+
 ---
 
 ## Próximas etapas
 - [x] Áudio de cada carta (Gemini TTS, com a voz do navegador como plano B)
 - [x] Exportação `.apkg` para o Anki
 - [x] Deploy no Vercel
+- [x] Faceta de imagem (Pexels + EmbeddingGemma 2 + juiz, worker no GitHub Actions)

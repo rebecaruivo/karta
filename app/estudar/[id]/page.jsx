@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { obterRepo } from "@/lib/v2/cliente";
+import { facetasDoBaralho } from "@/lib/v2/pontes";
 import { montarFila, espacarPalavras } from "@/lib/v2/sessao";
 import { responder, RESPOSTAS } from "@/lib/v2/srs";
 import Carta from "@/components/v2/Carta";
@@ -109,7 +110,8 @@ export default function EstudarV2() {
       </div>
 
       <Carta key={carta.id + carta.reps} ponte={carta.bridge_template_id} palavra={palavra} virada={virada} aoVirar={() => setVirada((v) => !v)}
-        comAudio={(dados.deck.facetas_opcionais ?? ["AUDIO"]).includes("AUDIO")} />
+        comAudio={(dados.deck.facetas_opcionais ?? ["AUDIO"]).includes("AUDIO")}
+        comImagem={facetasDoBaralho(dados.deck).includes("IMAGE")} />
 
       {/* Mesmo padrão da v1: botões simples e os atalhos numa linha discreta embaixo */}
       {/* Os botões dizem como foi LEMBRAR (e decidem quando a carta volta), não escolhem a dificuldade das perguntas */}

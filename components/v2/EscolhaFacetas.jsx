@@ -6,11 +6,14 @@ import { cartasPorPalavra } from "@/lib/v2/pontes";
 export const OPCOES_FACETAS = [
   { tipo: "SENTENCE", rotulo: "Frase de exemplo", descricao: "Cartas de tradução da frase e de completar a lacuna." },
   { tipo: "AUDIO", rotulo: "Áudio", descricao: "Cartas de escuta e de pronúncia, e o botão “Ouvir frase”." },
+  { tipo: "IMAGE", rotulo: "Imagem", descricao: "Uma foto por palavra, escolhida por IA entre fotos da Pexels. Chega alguns minutos depois; palavras sem foto boa ficam sem." },
 ];
 
 export function resumoFacetas(facetas) {
   const n = cartasPorPalavra(facetas);
-  return n === 1 ? "1 carta por palavra: só Palavra → Significado." : `${n} cartas por palavra.`;
+  // A carta de imagem só existe quando a palavra ganha uma foto boa: daí o "até"
+  const ate = facetas.includes("IMAGE") ? "até " : "";
+  return n === 1 ? "1 carta por palavra: só Palavra → Significado." : `${ate}${n} cartas por palavra.`;
 }
 
 export default function EscolhaFacetas({ facetas, aoMudar, desabilitado = false }) {
