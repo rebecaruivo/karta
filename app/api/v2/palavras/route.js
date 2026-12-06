@@ -8,11 +8,11 @@ import dicionario from "@/lib/v2/dados/hsk.js";
 
 export const maxDuration = 60;
 
-// O Módulo 1 usa um modelo mais forte que o resto: o lite trocava caracteres (戹果 no lugar de 苹果)
-// e fugia do tema, e aqui a chamada é pequena (poucas palavras curtas). O lite fica como reserva.
+// Módulo 1: o gemini-3.5-flash dava 503/504 com frequência (alta demanda) e levava ~45 s para desistir,
+// então o primeiro agora é o 3.5 Flash-Lite. O 3.1 Flash-Lite e o 3.5 Flash ficam como reserva.
+// (Lembrete: com o lite antigo aparecia caractere trocado em chinês, ex. 戹果 por 苹果; o dicionário HSK confere.)
 const MODELOS = [
-  process.env.GEMINI_THEME_MODEL || "gemini-3.5-flash",
-  process.env.GEMINI_TEXT_MODEL || "gemini-flash-lite-latest",
+  process.env.GEMINI_THEME_MODEL || "gemini-3.5-flash-lite",
   ...(process.env.GEMINI_FALLBACK_MODEL || "gemini-3.1-flash-lite,gemini-3.5-flash").split(","),
 ].map((m) => m.trim()).filter((m, i, l) => m && l.indexOf(m) === i);
 

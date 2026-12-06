@@ -75,7 +75,7 @@ def pedido_termos(palavras: list[dict]) -> str:
         sig = p.get("significado")
         if sig and sig != p["gloss"]:
             extra += f" · significado: {sig}"
-        linhas.append(f"- id {p['chave']}: {p['gloss']}{extra}")
+        linhas.append(f"- id {p.get('_n', p['chave'])}: {p['gloss']}{extra}")
     return "\n".join(linhas)
 
 
@@ -178,8 +178,14 @@ class Producao:
     def termos(self, palavras: list[dict]) -> tuple[dict[str, str], Uso]:
         esquema = {"type": "OBJECT", "properties": {"termos": {"type": "ARRAY", "items": {"type": "OBJECT", "properties": {
             "id": {"type": "STRING"}, "busca": {"type": "STRING"}}, "required": ["id", "busca"]}}}, "required": ["termos"]}
-        dados, uso = self._json(pedido_termos(palavras), PROMPTS["termos"], esquema)
-        return {str(t["id"]): t["busca"].strip()[:60] for t in dados.get("termos", []) if t.get("busca", "").strip()}, uso
+        # Ids curtos (1, 2, 3…): com a chave sha256 como id o modelo errava/abreviava e a busca caía no português
+        numeradas = [{**p, "_n": i} for i, p in enumerate(palavras, start=1)]
+        dados, uso = self._json(pedido_termos(numeradas), PROMPTS["termos"], esquema)
+        por_n = {str(p["_n"]): p["chave"] for p in numeradas}
+        termos = {por_n[str(t["id"]).strip()]: t["busca"].strip()[:60] for t in dados.get("termos", [])
+                  if str(t.get("id", "")).strip() in por_n and t.get("busca", "").strip()}
+        print(f"termos em inglês: {len(termos)} de {len(palavras)}")
+        return termos, uso
 
     def julgar(self, rotulo_palavra: str, fotos: list[dict]):
         tipos = self.genai.types
