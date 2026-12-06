@@ -1,0 +1,57 @@
+# Worker da faceta de imagem (worker/imagens.py).
+# Roda quando o site põe palavras novas na fila (workflow_dispatch) e, por garantia, a cada hora.
+# Primeiro só conta a fila; o passo pesado (instalar o PyTorch e baixar o EmbeddingGemma 2) só roda se houver trabalho.
+name: Imagens
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 * * * *"
+
+# Uma rodada por vez: a próxima espera a anterior terminar (sem cancelar)
+concurrency:
+  group: imagens
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  escolher:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      HF_HOME: /home/runner/.cache/huggingface
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Contar a fila
+        id: fila
+        run: |
+          pip install --quiet "psycopg[binary]"
+          echo "pendentes=$(python worker/imagens.py --contar)" >> "$GITHUB_OUTPUT"
+
+      # Daqui para baixo, só com fila
+      - name: Cache do modelo e das bibliotecas
+        if: steps.fila.outputs.pendentes != '0'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/huggingface
+            ~/.cache/pip
+          key: embeddinggemma2-${{ hashFiles('worker/requirements.txt') }}
+
+      - name: Instalar (PyTorch só para processador, bem menor)
+        if: steps.fila.outputs.pendentes != '0'
+        run: pip install -r worker/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+
+      - name: Escolher as imagens
+        if: steps.fila.outputs.pendentes != '0'
+        run: python worker/imagens.py

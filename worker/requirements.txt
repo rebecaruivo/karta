@@ -1,0 +1,7 @@
+# Worker da faceta de imagem (worker/imagens.py). O PyTorch vem do índice "cpu" (ver o workflow).
+torch
+sentence-transformers>=6.1
+transformers
+pillow
+google-genai
+psycopg[binary]
