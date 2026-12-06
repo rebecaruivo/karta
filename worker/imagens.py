@@ -32,7 +32,10 @@ FOTOS_BUSCADAS = 5
 FOTOS_PARA_O_JUIZ = 3
 LOTE = 40                 # palavras por rodada (a Pexels permite 200 buscas por hora)
 MAX_TENTATIVAS = 3        # igual a lib/v2/bancoImagens.js
-MODELO_JUIZ = os.environ.get("GEMINI_JUDGE_MODEL", "gemini-flash-lite-latest")
+# Em ordem de preferência. O alias "gemini-flash-lite-latest" não é aceito pela API em Python (404),
+# então vêm primeiro os ids explícitos; o primeiro que responder fica para a rodada inteira.
+MODELOS_JUIZ = [m.strip() for m in os.environ.get("GEMINI_JUDGE_MODEL", "gemini-3.1-flash-lite,gemini-3.5-flash-lite,gemini-flash-lite-latest").split(",") if m.strip()]
+MODELO_JUIZ = MODELOS_JUIZ[0]  # atualizado para o modelo que de fato respondeu (é o que vai para o banco)
 MODELO_EMBEDDING = "google/embeddinggemma-2"
 
 
@@ -144,12 +147,22 @@ class Producao:
 
     # Gemini
     def _json(self, partes, instrucao: str, esquema: dict) -> tuple[dict, Uso]:
+        global MODELO_JUIZ
         tipos = self.genai.types
-        r = self.cliente.models.generate_content(
-            model=MODELO_JUIZ, contents=partes,
-            config=tipos.GenerateContentConfig(system_instruction=instrucao, response_mime_type="application/json",
-                                               response_schema=esquema, temperature=0),
-        )
+        config = tipos.GenerateContentConfig(system_instruction=instrucao, response_mime_type="application/json",
+                                             response_schema=esquema, temperature=0)
+        candidatos = [MODELO_JUIZ] + [m for m in MODELOS_JUIZ if m != MODELO_JUIZ]
+        for i, modelo in enumerate(candidatos):
+            try:
+                r = self.cliente.models.generate_content(model=modelo, contents=partes, config=config)
+                MODELO_JUIZ = modelo
+                break
+            except Exception as e:
+                # 404 = modelo não existe para esta chave; 429/500/503/504 = fora do ar agora. Tenta o próximo.
+                codigo = getattr(e, "code", None)
+                if i == len(candidatos) - 1 or codigo not in (404, 429, 500, 503, 504):
+                    raise
+                print(f"  {modelo} falhou ({codigo}); tentando {candidatos[i + 1]}")
         u = r.usage_metadata
         uso = Uso((u.prompt_token_count or 0) if u else 0, ((u.candidates_token_count or 0) + (u.thoughts_token_count or 0)) if u else 0)
         return json.loads(r.text), uso
