@@ -1,7 +1,7 @@
 // POST /api/v2/enriquecer  { wordList }  ->  palavras enriquecidas (Módulo 2)
 // Roda no servidor: a chave (do visitante ou do .env.local) nunca vai para o navegador de terceiros.
 
-import { GoogleGenAI } from "@google/genai";
+import { candidatos, chaveRecusada } from "@/lib/v2/provedores.js";
 import { enriquecer, VERSAO_PROMPT } from "@/lib/v2/modulo2.js";
 import { LIMITES } from "@/lib/v2/portaEntrada.js";
 import { escolherChave, respostaSemChave } from "@/lib/chaveServidor";
@@ -59,10 +59,10 @@ export async function POST(request) {
 
   // 2. Só o que faltou vai para o Gemini (e só aqui a chave é necessária)
   const { chave } = escolherChave(request);
-  if (!chave) return respostaSemChave();
-  const ai = new GoogleGenAI({ apiKey: chave });
+  const fila = candidatos({ chaveGemini: chave, modelosGemini: MODELOS }); // OpenAI primeiro, Gemini de reserva
+  if (!fila.length) return respostaSemChave();
   let ultimo = null;
-  for (const modelo of MODELOS) {
+  for (const { ai, modelo, provedor } of fila) {
     try {
       const { resultados, chamadas } = await enriquecer(ai, modelo, { ...lista, words: faltam });
       // custo: só o que foi gerado agora; palavra que veio do banco custa zero
@@ -70,15 +70,15 @@ export async function POST(request) {
     } catch (e) {
       const status = Number(e?.status) || 0;
       ultimo = { status, detalhe: e?.message };
-      console.error(`[v2/enriquecer] ${modelo} falhou (status ${status}): ${e?.message}`);
-      if (status === 401 || status === 403) {
+      console.error(`[v2/enriquecer] ${modelo} falhou (${provedor}, status ${status}): ${e?.message}`);
+      if (chaveRecusada(provedor, status)) {
         return Response.json({ erro: "O Google recusou a chave da API. Confira em Configurações." }, { status: 502 });
       }
       // 429, 503, 404, JSON inválido: tenta o próximo modelo
     }
   }
   return Response.json(
-    { erro: ultimo?.status === 429 ? "Limite gratuito do Gemini atingido. Tente em um minuto." : "O Gemini não respondeu agora. Tente de novo.", detalhe: ultimo?.detalhe },
+    { erro: ultimo?.status === 429 ? "Limite gratuito do Gemini atingido. Tente em um minuto." : "A IA não respondeu agora. Tente de novo.", detalhe: ultimo?.detalhe },
     { status: 502 }
   );
 }

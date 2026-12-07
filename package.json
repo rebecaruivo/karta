@@ -23,7 +23,8 @@
     "prototipo:imagens": "node --env-file=.env.local --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/prototipo-imagens.mjs",
     "avaliar:imagens": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/avaliar-imagens.mjs",
     "juiz:imagens": "node --env-file=.env.local --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/juiz-imagens.mjs",
-    "medir:custo": "node --env-file=.env.local --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/medir-custo.mjs"
+    "medir:custo": "node --env-file=.env.local --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/medir-custo.mjs",
+    "testar:openai": "node scripts/testar-openai.mjs"
   },
   "dependencies": {
     "@google/genai": "^1.0.0",

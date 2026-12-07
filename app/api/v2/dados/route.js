@@ -11,11 +11,24 @@ export async function POST(request) {
   const pedido = (await request.json().catch(() => null)) || {};
   try {
     const { neon } = await import("@neondatabase/serverless");
-    const resultado = await executar(neon(process.env.DATABASE_URL), usuario.id, pedido);
+    const sql = neon(process.env.DATABASE_URL.trim());
+    let resultado;
+    try {
+      resultado = await executar(sql, usuario.id, pedido);
+    } catch (e) {
+      // Falha de rede (o Neon acorda do repouso, ou a conexão caiu): tenta mais uma vez antes de desistir
+      if (!/fetch failed|ETIMEDOUT|ECONNRESET|socket|network|timeout/i.test(`${e?.message} ${e?.cause?.message ?? ""}`)) throw e;
+      console.warn("[v2/dados] rede falhou, tentando de novo:", e?.message);
+      await new Promise((r) => setTimeout(r, 800));
+      resultado = await executar(sql, usuario.id, pedido);
+    }
     return Response.json({ resultado: resultado ?? null });
   } catch (e) {
-    console.error("[v2/dados]", pedido.op, pedido.tabela, e?.message);
+    const detalhe = [e?.message, e?.cause?.message].filter(Boolean).join(" · ");
+    console.error("[v2/dados]", pedido.op, pedido.tabela, detalhe);
     const conhecido = /desconhecid/.test(e?.message || "");
-    return Response.json({ erro: conhecido ? e.message : "Não consegui acessar o banco agora." }, { status: conhecido ? 400 : 500 });
+    // Em desenvolvimento o motivo real aparece na tela; em produção, só a mensagem genérica
+    const generica = process.env.NODE_ENV === "production" ? "Não consegui acessar o banco agora." : `Não consegui acessar o banco agora (${pedido.op} ${pedido.tabela}: ${detalhe}).`;
+    return Response.json({ erro: conhecido ? e.message : generica }, { status: conhecido ? 400 : 500 });
   }
 }
