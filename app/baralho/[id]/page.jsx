@@ -253,20 +253,45 @@ const NOMES = [
   ["SENTENCE_AUDIO_TO_SENTENCE", "Áudio da frase → Frase"],
   ["CLOZE_SENTENCE_TO_WORD", "Frase com lacuna → Palavra"],
   ["WORD_TO_MEANING", "Palavra → Significado"],
+  ["IMAGE_TO_WORD", "Imagem → Palavra"],
 ];
 
-function Previa({ palavra, cartas, comAudio, comImagem }) {
+// Carta que a pessoa ocultou: continua na prévia (mais apagada), mas não entra no estudo.
+// Suspensões automáticas (faceta desligada) não aparecem na prévia.
+const ocultaPelaPessoa = (c) => c.suspended && (c.suspensa_por === "pessoa" || !c.suspensa_por);
+
+const Olho = ({ aberto }) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
+    {!aberto && <line x1="3" y1="3" x2="21" y2="21" />}
+  </svg>
+);
+
+function Previa({ palavra, cartas, comAudio, comImagem, aoOcultar }) {
   const [viradas, setViradas] = useState({});
-  const pontes = new Set(cartas.map((c) => c.bridge_template_id));
+  const porPonte = new Map(cartas.map((c) => [c.bridge_template_id, c]));
   return (
     <div className="v2-grade" style={{ margin: "16px 0 32px" }}>
-      {NOMES.filter(([id]) => pontes.has(id)).map(([id, nome]) => (
-        <div key={id}>
-          <div className="v2-rotulo-ponte">{nome}</div>
-          <Carta ponte={id} palavra={palavra} virada={!!viradas[id]} autoTocar={false} comAudio={comAudio} comImagem={comImagem}
-            aoVirar={() => setViradas((v) => ({ ...v, [id]: !v[id] }))} />
-        </div>
-      ))}
+      {NOMES.filter(([id]) => porPonte.has(id)).map(([id, nome]) => {
+        const carta = porPonte.get(id);
+        const oculta = ocultaPelaPessoa(carta);
+        return (
+          <div key={id} className={oculta ? "v2-oculta" : ""}>
+            <div className="v2-rotulo-ponte">
+              {nome}
+              <button className="v2-olho" onClick={() => aoOcultar(carta, !oculta)}
+                title={oculta ? "Mostrar: a carta volta para o estudo" : "Ocultar: a carta sai do estudo (dá para mostrar de novo)"}
+                aria-label={oculta ? `Mostrar a carta ${nome}` : `Ocultar a carta ${nome}`} aria-pressed={oculta}>
+                <Olho aberto={!oculta} />
+              </button>
+              {oculta && <span className="mu" style={{ fontSize: 13, fontWeight: 400 }}>oculta</span>}
+            </div>
+            <Carta ponte={id} palavra={palavra} virada={!!viradas[id]} autoTocar={false} comAudio={comAudio} comImagem={comImagem}
+              aoVirar={() => setViradas((v) => ({ ...v, [id]: !v[id] }))} />
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -342,7 +367,12 @@ export default function BaralhoV2() {
 
   const { deck, palavras } = dados;
   const cfg = idiomaV2(deck.target_language);
-  const cartas = dados.cartas.filter((c) => !c.suspended); // suspensas (ex.: áudio desligado) não aparecem nem contam
+  const cartas = dados.cartas.filter((c) => !c.suspended); // suspensas (áudio desligado, ocultas) não contam nem entram no estudo
+  const naPrevia = dados.cartas.filter((c) => !c.suspended || ocultaPelaPessoa(c)); // as ocultas aparecem apagadas
+  async function ocultarCarta(carta, ocultar) {
+    await (await obterRepo()).suspenderCarta(carta.id, ocultar);
+    setDados(await (await obterRepo()).carregarBaralho(id));
+  }
   const paraEstudar = montarFila(cartas).length;
   const facetas = facetasDoBaralho(deck);
   const comAudio = facetas.includes("AUDIO");
@@ -498,7 +528,8 @@ export default function BaralhoV2() {
       </div>}
       {palavras.map((p) => {
         const { word, meaning, sentence } = facetasDe(p);
-        const cartasDaPalavra = cartas.filter((c) => c.concept_id === p.concept.id);
+        const cartasDaPalavra = naPrevia.filter((c) => c.concept_id === p.concept.id);
+        const nOcultas = cartasDaPalavra.filter(ocultaPelaPessoa).length;
         const alertas = [
           meaning?.metadata?.ambiguous && `também pode ser: ${meaning.metadata.other_senses}`,
           word?.metadata?.level_fit === false && "acima do nível",
@@ -530,7 +561,7 @@ export default function BaralhoV2() {
               )}
               <span className="v2-col-sel">
                 <button className="v2-link" onClick={() => setAberta(aberta === p.concept.id ? null : p.concept.id)}>
-                  {aberta === p.concept.id ? "Fechar cartas" : `Ver as ${cartasDaPalavra.length} cartas`}
+                  {aberta === p.concept.id ? "Fechar cartas" : `Ver as ${cartasDaPalavra.length} cartas${nOcultas ? ` (${nOcultas} oculta${nOcultas > 1 ? "s" : ""})` : ""}`}
                 </button>
                 {selecionando && <input type="checkbox" className="v2-check-caixa" checked={marcada} onChange={() => alternar(p.concept.id)} aria-label={`Selecionar ${meaning?.value ?? p.concept.gloss}`} />}
               </span>
@@ -539,7 +570,7 @@ export default function BaralhoV2() {
               <Corrigir key={p.concept.id} deck={deck} palavra={p} palavras={palavras} aoTerminar={terminouCorrecao(p.concept.id)}
                 aoFechar={() => setCorrigindo((l) => l.filter((x) => x !== p.concept.id))} />
             )}
-            {aberta === p.concept.id && <Previa palavra={p} cartas={cartasDaPalavra} comAudio={comAudio} comImagem={comImagem} />}
+            {aberta === p.concept.id && <Previa palavra={p} cartas={cartasDaPalavra} comAudio={comAudio} comImagem={comImagem} aoOcultar={ocultarCarta} />}
           </div>
         );
       })}

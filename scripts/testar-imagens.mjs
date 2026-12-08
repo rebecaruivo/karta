@@ -105,6 +105,18 @@ conferir((await repo.imagensPendentes(deckSem.id)).length === 0, "baralho sem im
 await repo.definirFacetas(deckSem.id, { IMAGE: true });
 conferir((await repo.imagensPendentes(deckSem.id)).length === 1, "ligar a imagem depois cria as facetas pendentes");
 
+console.log("\n— Ocultar cartas");
+const cartaImg = (await repo.carregarBaralho(deckImg.id)).cartas.find((c) => c.bridge_template_id === "IMAGE_TO_WORD");
+await repo.suspenderCarta(cartaImg.id, true);
+let oc = (await repo.carregarBaralho(deckImg.id)).cartas.find((c) => c.id === cartaImg.id);
+conferir(oc.suspended && oc.suspensa_por === "pessoa", "ocultar marca a carta como suspensa pela pessoa");
+await repo.definirFacetas(deckImg.id, { AUDIO: true });
+oc = (await repo.carregarBaralho(deckImg.id)).cartas.find((c) => c.id === cartaImg.id);
+conferir(oc.suspended, "ligar uma faceta não desfaz uma carta que a pessoa ocultou");
+await repo.suspenderCarta(cartaImg.id, false);
+oc = (await repo.carregarBaralho(deckImg.id)).cartas.find((c) => c.id === cartaImg.id);
+conferir(!oc.suspended && !("suspensa_por" in oc), "mostrar de novo devolve a carta ao estudo");
+
 console.log("\n— Busca das fotos pelo navegador (rota simulada)");
 const deckFluxo = await repo.criarBaralho({ name: "Fluxo", creation_mode: "words", target_language: "zh", level: "HSK 1", facetas_opcionais: ["SENTENCE"] });
 await repo.adicionarPalavras(deckFluxo.id, [montarPalavraEnriquecida({ id: "f1", gloss: "flor" }, { ...boa, lemma: "花", target_in_sentence: "花", sentence: "我买花。" }, { deck_id: deckFluxo.id, language: "zh", origin: "user" })]);

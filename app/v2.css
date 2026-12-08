@@ -137,3 +137,8 @@
   .v2-modo .ch { padding: 10px 8px; }
   .v2-revisao { gap: 8px; }
 }
+
+/* Carta oculta pela pessoa: fica na prévia, apagada, e sai do estudo */
+.v2-oculta .v2-mc { filter: saturate(0.2); opacity: 0.5; }
+.v2-olho { background: none; border: 0; padding: 4px; margin-left: auto; cursor: pointer; color: inherit; opacity: 0.6; border-radius: 6px; display: inline-flex; }
+.v2-olho:hover, .v2-olho:focus-visible { opacity: 1; background: rgba(0,0,0,0.06); }
