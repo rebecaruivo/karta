@@ -167,7 +167,6 @@ const Foto = ({ imagem, compacta = false }) => (
 
 function Faces({ ponte, f, virada, lenta, setLenta, auto, comAudio, comImagem, cfg }) {
   const { word, meaning, sentence, audioPalavra, audioFrase, imagem } = f;
-  const fotoPronta = comImagem && imagem?.status === "ready" && imagem.value ? imagem : null;
   // Baralhos antigos de inglês/francês/espanhol ainda têm IPA guardado; só mostra se o idioma usa leitura
   const leitura = cfg.temLeitura ? leituraParaExibir(leituraDe(word.metadata), cfg) : "";
   const leituraFrase = cfg.temLeitura ? leituraDe(sentence.metadata) : "";
@@ -217,7 +216,7 @@ function Faces({ ponte, f, virada, lenta, setLenta, auto, comAudio, comImagem, c
     };
     case "WORD_TO_MEANING": return {
       frente: { centro: <Escrita texto={word.value} cfg={cfg} /> },
-      verso: { centro: <>{fotoPronta && <Foto imagem={fotoPronta} compacta />}<Significado texto={meaning.value} cfg={cfg} /><p className="v2-sub" lang="pt-BR" style={{ fontSize: 16, margin: 0 }}>{classeComGenero(word.metadata)}</p></> },
+      verso: { centro: <><Significado texto={meaning.value} cfg={cfg} /><p className="v2-sub" lang="pt-BR" style={{ fontSize: 16, margin: 0 }}>{classeComGenero(word.metadata)}</p></> },
     };
     case "IMAGE_TO_WORD": return {
       frente: { centro: imagem?.value ? <Foto imagem={imagem} /> : "?" },

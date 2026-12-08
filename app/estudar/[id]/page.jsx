@@ -9,6 +9,7 @@ import { montarFila, espacarPalavras } from "@/lib/v2/sessao";
 import { responder, RESPOSTAS } from "@/lib/v2/srs";
 import Carta from "@/components/v2/Carta";
 import { registrarEvento } from "@/lib/v2/eventos";
+import { completarImagensDoBaralho } from "@/lib/v2/buscarImagens";
 
 export default function EstudarV2() {
   const { id } = useParams();
@@ -28,7 +29,21 @@ export default function EstudarV2() {
   const inicioCarta = useRef(Date.now());
 
   useEffect(() => {
-    obterRepo().then((r) => r.carregarBaralho(id)).then((d) => {
+    (async () => {
+      const repo = await obterRepo();
+      let d = await repo.carregarBaralho(id);
+      // Quem vai direto estudar não passa pela página do baralho, que é onde as fotos prontas entravam.
+      // Antes de montar a fila, puxa as que o worker já escolheu (uma chamada rápida; se falhar, estuda sem).
+      if (d && facetasDoBaralho(d.deck).includes("IMAGE")) {
+        try {
+          const r = await completarImagensDoBaralho(repo, d.deck);
+          if (r.prontas || r.semFoto) d = await repo.carregarBaralho(id);
+        } catch (e) {
+          console.warn("[imagens] não consegui buscar as fotos agora:", e?.message);
+        }
+      }
+      return d;
+    })().then((d) => {
       setDados(d);
       if (!d) return;
       // ?conceitos=a,b,c vem do "Estudar só essas" (aba Progresso): só essas palavras, mesmo antes da data

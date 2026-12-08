@@ -1,4 +1,4 @@
-// Testa o cliente da OpenAI com a "cara" do Gemini (sem rede: fetch simulado)
+// Testa o cliente no formato da OpenAI (OpenAI e Groq) com a "cara" do Gemini (sem rede: fetch simulado)
 import { criarClienteOpenAI, paraJsonSchema } from "../lib/v2/openai.js";
 import { candidatos, chaveRecusada } from "../lib/v2/provedores.js";
 import { usoDaResposta, custoDaChamada } from "../lib/v2/custos.js";
@@ -27,11 +27,20 @@ const fetch503 = async () => new Response(JSON.stringify({ error: { message: "so
 try { await criarClienteOpenAI({ apiKey: "k", fetchFn: fetch503 }).models.generateContent({ model: "m", contents: "x" }); conferir(false, "erro vira exceção"); }
 catch (e) { conferir(e.status === 503 && e.provedor === "openai", "erro da OpenAI vira exceção com status (a rota passa para o próximo)"); }
 
-const fila = candidatos({ chaveGemini: "g", modelosGemini: ["gemini-a", "gemini-a", "gemini-b"], chaveOpenAI: "o", modelosOpenAI: ["gpt-6-luna"] });
-conferir(fila.map((f) => `${f.provedor}:${f.modelo}`).join(",") === "openai:gpt-6-luna,gemini:gemini-a,gemini:gemini-b", "OpenAI primeiro, Gemini de reserva, sem repetir");
-conferir(candidatos({ chaveGemini: "g", modelosGemini: ["gemini-a"], chaveOpenAI: "" }).every((f) => f.provedor === "gemini"), "sem chave da OpenAI: só Gemini, como antes");
-conferir(candidatos({ chaveGemini: null, modelosGemini: ["x"], chaveOpenAI: "o", modelosOpenAI: ["gpt-6-luna"] }).length === 1, "só com a chave da OpenAI também funciona");
-conferir(!chaveRecusada("openai", 401) && chaveRecusada("gemini", 403), "chave da OpenAI recusada passa para o Gemini");
+const fila = candidatos({ chaveGemini: "g", modelosGemini: ["gemini-a", "gemini-a", "gemini-b"], chaveGroq: "q", modelosGroq: ["qwen/qwen3.8-27b"], chaveOpenAI: "" });
+conferir(fila.map((f) => `${f.provedor}:${f.modelo}`).join(",") === "groq:qwen/qwen3.8-27b,gemini:gemini-a,gemini:gemini-b", "Groq primeiro, Gemini de reserva, sem repetir");
+conferir(candidatos({ chaveGemini: "g", modelosGemini: ["gemini-a"], chaveGroq: "", chaveOpenAI: "" }).every((f) => f.provedor === "gemini"), "sem chave da Groq: só Gemini, como antes");
+conferir(candidatos({ chaveGemini: null, modelosGemini: ["x"], chaveGroq: "q", modelosGroq: ["m"], chaveOpenAI: "" }).length === 1, "só com a chave da Groq também funciona");
+
+let urlGroq = null;
+const fetchGroq = async (url) => { urlGroq = url; return new Response(JSON.stringify({ model: "qwen/qwen3.8-27b", choices: [{ message: { content: '<think>hmm</think>\n{"ok":true}' } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }), { status: 200 }); };
+const rg = await criarClienteOpenAI({ apiKey: "q", url: "https://api.groq.com/openai/v1/chat/completions", provedor: "groq", fetchFn: fetchGroq }).models.generateContent({ model: "qwen/qwen3.8-27b", contents: "x" });
+conferir(urlGroq.includes("api.groq.com") && JSON.parse(rg.text).ok === true, "Groq: mesma API, e o raciocínio <think> é removido antes do JSON");
+conferir(custoDaChamada(usoDaResposta(rg, "qwen/qwen3.8-27b")).usd === 0, "Groq no plano grátis custa zero no painel");
+const filaOR = candidatos({ chaveGemini: "g", modelosGemini: ["gemini-a"], chaveOpenRouter: "r", modelosOpenRouter: ["openrouter/free"], chaveGroq: "", chaveOpenAI: "" });
+conferir(filaOR.map((f) => `${f.provedor}:${f.modelo}`).join(",") === "openrouter:openrouter/free,gemini:gemini-a", "OpenRouter primeiro, Gemini de reserva");
+conferir(custoDaChamada({ modelo: "meta-llama/llama-4-scout:free", entrada: 100, saida: 50 }).usd === 0, "modelo :free do OpenRouter custa zero");
+conferir(!chaveRecusada("openai", 401) && chaveRecusada("gemini", 403), "chave da Groq/OpenAI recusada passa para o Gemini");
 
 console.log(falhas ? `\n${falhas} teste(s) falharam.` : "\nTodos os testes passaram.");
 process.exit(falhas ? 1 : 0);

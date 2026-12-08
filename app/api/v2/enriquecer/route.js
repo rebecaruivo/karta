@@ -15,7 +15,7 @@ export const maxDuration = 60;
 
 const MODELOS = [
   process.env.GEMINI_TEXT_MODEL || "gemini-flash-lite-latest",
-  ...(process.env.GEMINI_FALLBACK_MODEL || "gemini-3.1-flash-lite,gemini-3.5-flash").split(","),
+  ...(process.env.GEMINI_FALLBACK_MODEL || "gemini-3.1-flash-lite,gemini-flash-lite-latest").split(","),
 ].map((m) => m.trim()).filter((m, i, l) => m && l.indexOf(m) === i);
 
 export async function POST(request) {
@@ -59,7 +59,7 @@ export async function POST(request) {
 
   // 2. Só o que faltou vai para o Gemini (e só aqui a chave é necessária)
   const { chave } = escolherChave(request);
-  const fila = candidatos({ chaveGemini: chave, modelosGemini: MODELOS }); // OpenAI primeiro, Gemini de reserva
+  const fila = candidatos({ chaveGemini: chave, modelosGemini: MODELOS }); // Groq (grátis) primeiro, Gemini de reserva
   if (!fila.length) return respostaSemChave();
   let ultimo = null;
   for (const { ai, modelo, provedor } of fila) {

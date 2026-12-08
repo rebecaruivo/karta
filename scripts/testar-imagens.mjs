@@ -5,6 +5,7 @@ import { criarRepositorio } from "../lib/v2/banco.js";
 import { adaptadorMemoria } from "../lib/v2/adaptadores.js";
 import { montarPalavraEnriquecida } from "../lib/v2/facetas.js";
 import { cartasPorPalavra } from "../lib/v2/pontes.js";
+import { completarImagensDoBaralho } from "../lib/v2/buscarImagens.js";
 
 let falhas = 0;
 const conferir = (ok, msg) => { console.log(`${ok ? "✓" : "✗"} ${msg}`); if (!ok) falhas++; };
@@ -74,7 +75,8 @@ conferir((await dispararWorker({ token: "t", repo: "d/k", fetchFn: async () => (
 
 console.log("\n— Faceta de imagem no baralho (repositório em memória)");
 conferir(cartasPorPalavra(["AUDIO", "SENTENCE"]) === 7 && cartasPorPalavra(["AUDIO", "SENTENCE", "IMAGE"]) === 8, "com imagem, a palavra pode ter 8 cartas (sem imagem, as mesmas 7)");
-const repo = criarRepositorio(adaptadorMemoria()); await repo.iniciar();
+const adaptadorUsado = adaptadorMemoria();
+const repo = criarRepositorio(adaptadorUsado); await repo.iniciar();
 const boa = { lemma: "水", pinyin: "shuǐ", pos: "substantivo", meaning: "água", sentence: "我喝水。", target_in_sentence: "水", sentence_pinyin: "wǒ hē shuǐ.", sentence_translation: "Eu bebo água." };
 const deckImg = await repo.criarBaralho({ name: "Com imagem", creation_mode: "words", target_language: "zh", level: "HSK 1", facetas_opcionais: ["SENTENCE", "IMAGE"] });
 const pal = (g, ajuste = {}) => montarPalavraEnriquecida({ id: g, gloss: g, sense_hint: g === "banco" ? "assento" : null }, { ...boa, ...ajuste }, { deck_id: deckImg.id, language: "zh", origin: "user" });
@@ -90,7 +92,11 @@ conferir(rc.prontas === 1 && rc.semFoto === 1 && rc.criadas === 1, "foto escolhi
 b1 = await repo.carregarBaralho(deckImg.id);
 const facetaBanco = b1.palavras.flatMap((p) => p.facets).find((f) => f.id === idBanco);
 conferir(facetaBanco.status === "ready" && facetaBanco.value === fotoBanco.url && facetaBanco.metadata.fotografo === "Ana", "a faceta guarda o endereço e o crédito do fotógrafo");
-conferir((await repo.imagensPendentes(deckImg.id)).length === 0, "depois de completar, não há pendentes");
+const depois = await repo.imagensPendentes(deckImg.id);
+conferir(depois.length === 1 && depois[0].id === idAgua, "depois de completar, só a 'sem foto' volta a ser consultada (a com foto não)");
+const fotoAgua = { id: 7, url: "https://images.pexels.com/7.jpeg", fotografo: "Bia", pagina: "https://www.pexels.com/photo/7" };
+const rAgua = await repo.completarImagens(deckImg.id, [{ id: idAgua, foto: fotoAgua, motivo: "agora tem" }]);
+conferir(rAgua.prontas === 1 && rAgua.criadas === 1 && (await repo.imagensPendentes(deckImg.id)).length === 0, "uma palavra que tinha falhado ganha a foto e a carta quando o banco passa a ter a escolha");
 conferir((await repo.completarImagens(deckImg.id, [{ id: idBanco, foto: fotoBanco }])).criadas === 0, "completar de novo não duplica cartas");
 
 const deckSem = await repo.criarBaralho({ name: "Sem imagem", creation_mode: "words", target_language: "zh", level: "HSK 1", facetas_opcionais: ["SENTENCE"] });
@@ -98,6 +104,23 @@ await repo.adicionarPalavras(deckSem.id, [montarPalavraEnriquecida({ id: "x", gl
 conferir((await repo.imagensPendentes(deckSem.id)).length === 0, "baralho sem imagem não ganha faceta de imagem");
 await repo.definirFacetas(deckSem.id, { IMAGE: true });
 conferir((await repo.imagensPendentes(deckSem.id)).length === 1, "ligar a imagem depois cria as facetas pendentes");
+
+console.log("\n— Busca das fotos pelo navegador (rota simulada)");
+const deckFluxo = await repo.criarBaralho({ name: "Fluxo", creation_mode: "words", target_language: "zh", level: "HSK 1", facetas_opcionais: ["SENTENCE"] });
+await repo.adicionarPalavras(deckFluxo.id, [montarPalavraEnriquecida({ id: "f1", gloss: "flor" }, { ...boa, lemma: "花", target_in_sentence: "花", sentence: "我买花。" }, { deck_id: deckFluxo.id, language: "zh", origin: "user" })]);
+// Baralho que ganhou a imagem sem passar por definirFacetas (dado antigo): a palavra não tem faceta de imagem
+const dFluxo = (await repo.carregarBaralho(deckFluxo.id)).deck;
+const deckComImagem = { ...dFluxo, facetas_opcionais: ["SENTENCE", "IMAGE"], facetas_versao: 2 };
+await adaptadorUsado.salvar("decks", [deckComImagem]);
+const fetchOriginal = globalThis.fetch;
+globalThis.fetch = async (url, op) => {
+  const { palavras } = JSON.parse(op.body);
+  return new Response(JSON.stringify({ resultados: palavras.map((p) => ({ id: p.id, pronta: true, foto: { id: 3, url: "https://images.pexels.com/3.jpeg", fotografo: "Caio" }, motivo: "flor" })), pendentes: 0, worker: null }), { status: 200 });
+};
+const rFluxo = await completarImagensDoBaralho(repo, deckComImagem);
+globalThis.fetch = fetchOriginal;
+const cartasFluxo = (await repo.carregarBaralho(deckFluxo.id)).cartas;
+conferir(rFluxo.prontas === 1 && cartasFluxo.some((c) => c.bridge_template_id === "IMAGE_TO_WORD"), "palavra sem faceta de imagem ganha a faceta, a foto e a carta Imagem → palavra");
 
 console.log(falhas ? `\n${falhas} verificação(ões) falharam.` : "\nTodos os testes passaram.");
 process.exit(falhas ? 1 : 0);

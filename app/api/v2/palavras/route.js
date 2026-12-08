@@ -8,17 +8,19 @@ import dicionario from "@/lib/v2/dados/hsk.js";
 
 export const maxDuration = 60;
 
-// Módulo 1: o gemini-3.5-flash dava 503/504 com frequência (alta demanda) e levava ~45 s para desistir,
-// então o primeiro agora é o 3.5 Flash-Lite. O 3.1 Flash-Lite e o 3.5 Flash ficam como reserva.
+// Módulo 1: escolher as palavras do tema pede um modelo mais forte (só com Flash-Lite as sugestões
+// fugiam do tema). É uma chamada por baralho, então cabe no limite diário do 3.5 Flash no plano grátis.
+// Ele dava 503/504 e levava ~45 s para desistir: agora o tempo-limite é 25 s e os Flash-Lite assumem.
 // (Lembrete: com o lite antigo aparecia caractere trocado em chinês, ex. 戹果 por 苹果; o dicionário HSK confere.)
 const MODELOS = [
-  process.env.GEMINI_THEME_MODEL || "gemini-3.5-flash-lite",
-  ...(process.env.GEMINI_FALLBACK_MODEL || "gemini-3.1-flash-lite,gemini-3.5-flash").split(","),
+  process.env.GEMINI_THEME_MODEL || "gemini-3.5-flash",
+  "gemini-3.5-flash-lite",
+  ...(process.env.GEMINI_FALLBACK_MODEL || "gemini-3.1-flash-lite,gemini-flash-lite-latest").split(","),
 ].map((m) => m.trim()).filter((m, i, l) => m && l.indexOf(m) === i);
 
 export async function POST(request) {
   const { chave } = escolherChave(request);
-  const fila = candidatos({ chaveGemini: chave, modelosGemini: MODELOS }); // OpenAI primeiro, Gemini de reserva
+  const fila = candidatos({ chaveGemini: chave, modelosGemini: MODELOS }); // Groq (grátis) primeiro, Gemini de reserva
   if (!fila.length) return respostaSemChave();
 
   const corpo = (await request.json().catch(() => ({}))) || {};
