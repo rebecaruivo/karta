@@ -11,7 +11,7 @@ Baralhos de flashcards de idiomas gerados por IA. Você escolhe o idioma, o nív
 ## Origem
 O Karta começou como uma nova interface para o [Agente_Flashcards_Mandarim](https://github.com/SanchesPinto/Agente_Flashcards_Mandarim), pipeline em Python de **Gabriel Pinto** (OpenAI, Pexels, edge-tts e genanki). O escopo vem desse projeto: cartas com pinyin e frase de exemplo, áudio separado para palavra e frase, exportação para o Anki e, numa branch de junho/2026, suporte a inglês e francês com configuração por idioma.
 
-O código original do Gabriel está preservado em [`v1-python/`](v1-python), com o histórico completo dos commits dele neste repositório. O Karta reescreveu a implementação do zero como app web, sem reaproveitar código: trocou os provedores (hoje OpenRouter e Gemini), chegou a 5 idiomas e acrescentou modo estudo com repetição espaçada, modelos reserva, custo medido por transação e uma escolha de imagem avaliada às cegas. A comparação completa está no [diário](docs/processo.md#origem-o-projeto-do-gabriel).
+O código original do Gabriel está preservado em [`v1-python/`](v1-python), com o histórico completo dos commits dele neste repositório. O Karta reescreveu a implementação do zero como app web, sem reaproveitar código: trocou os provedores pelo Gemini, chegou a 5 idiomas e acrescentou modo estudo com repetição espaçada, modelos reserva, custo medido por transação e uma escolha de imagem avaliada às cegas. A comparação completa está no [diário](docs/processo.md#origem-o-projeto-do-gabriel).
 
 ## Autoria
 | Quem | O quê |
@@ -37,7 +37,8 @@ Modo B: suas palavras ─▶ porta de entrada ───────────�
 - **Cinco idiomas com regras próprias:** mandarim (pinyin com tom), japonês (hiragana + romaji), inglês, francês e espanhol (sem transcrição escrita: a pronúncia vem do áudio). A palavra vem limpa, sem artigo nem pronome antes (“pomme”, “manzana”).
 - **Baralho de exemplo sem chave:** o demo “Comida” em mandarim mostra as cartas por conexão e já vem com os áudios.
 - **Bancos compartilhados de palavras, áudios e imagens** (Postgres no Neon + Vercel Blob): o que foi gerado para alguém fica guardado e é reaproveitado por todos, sem nova chamada à IA. A voz era 80% do custo de um baralho antes do banco de áudios.
-- **Modelos grátis primeiro, Gemini de reserva:** o texto sai dos modelos grátis do OpenRouter (o roteador `openrouter/free` escolhe um que aceite saída em esquema JSON) e, se eles falharem, as rotas passam para os modelos do Gemini, sem mudar os módulos ([`lib/v2/provedores.js`](lib/v2/provedores.js)).
+- **Modelos em cascata no Gemini:** a sugestão de palavras usa o 3.5 Flash (uma chamada por baralho, cabe no limite grátis) e desiste em 25 s para os Flash-Lite; facetas e análise usam só Flash-Lite. A rota já aceita outros provedores no formato da OpenAI (Groq, OpenRouter, OpenAI) com uma variável de ambiente, sem mudar os módulos ([`lib/v2/provedores.js`](lib/v2/provedores.js)).
+- **Ocultar cartas:** na prévia, o ícone de olho tira uma carta do estudo sem apagar o histórico; ela continua visível, apagada, e volta com um clique.
 - **Contas (Google ou e-mail) e baralhos no banco:** com login, baralhos e progresso ficam no Postgres e aparecem em qualquer aparelho; sem login, tudo continua funcionando no navegador.
 - **Aba "Progresso"**: dias seguidos, cartas por dia, revisões previstas, domínio por baralho e pontos fracos, com uma **análise com IA** que lê só estatísticas agregadas e sugere o que praticar.
 - **Exporta para o Anki** (`.apkg`): uma nota por palavra e um tipo de cartão por conexão, com as gravações dentro do pacote e a voz do sistema do Anki como plano B.
@@ -96,14 +97,14 @@ Montar um baralho bom de vocabulário dá trabalho: escolher as palavras do nív
 | Análise de dados com IA | [`lib/v2/progresso.js`](lib/v2/progresso.js) calcula as métricas; [`lib/v2/analise.js`](lib/v2/analise.js) manda ao Gemini só números agregados e recebe um diagnóstico com formato obrigatório |
 | Avaliação de modelos antes de construir | [`scripts/prototipo-imagens.mjs`](scripts/prototipo-imagens.mjs), [`scripts/juiz-imagens.mjs`](scripts/juiz-imagens.mjs) e [`scripts/embeddinggemma_imagens.py`](scripts/embeddinggemma_imagens.py): rotulagem às cegas, comparação de 5 estratégias e da métrica certa para cada papel |
 | Processamento assíncrono | Fila no Postgres + worker no GitHub Actions ([`worker/imagens.py`](worker/imagens.py), [`.github/workflows/imagens.yml`](.github/workflows/imagens.yml)), acordado pelo site via API do GitHub |
-| Trocar de provedor sem reescrever | [`lib/v2/openai.js`](lib/v2/openai.js) dá às APIs no formato da OpenAI (OpenRouter, Groq, OpenAI) a mesma interface do Gemini; os módulos não mudaram |
+| Trocar de provedor sem reescrever | [`lib/v2/openai.js`](lib/v2/openai.js) dá às APIs no formato da OpenAI (Groq, OpenRouter, OpenAI) a mesma interface do Gemini; ligar um provedor é só pôr a chave, os módulos não mudam |
 | Saber quanto custa | [`lib/v2/custos.js`](lib/v2/custos.js) transforma os tokens de cada chamada em US$ e R$; o painel mostra o custo por transação (baralho, palavra, áudio, imagem, análise) e a economia dos bancos compartilhados. Um baralho completo sai por cerca de R$ 0,07 (medido com o Gemini). Método e medições em [`docs/custos.md`](docs/custos.md) |
 | Protótipo antes de construir | [`scripts/prototipo-modulo2.mjs`](scripts/prototipo-modulo2.mjs) mediu qualidade, custo e tempo de dois modelos antes da escolha |
 
 ## Como funciona
 
 ```
-Navegador                       Servidor (função serverless)                    IA (OpenRouter grátis, Gemini de reserva)
+Navegador                       Servidor (função serverless)                    Gemini
 ─────────                       ────────────────────────────                    ──────────────────────────────
 Tema/palavras ── POST ──▶  /api/v2/palavras (Módulo 1)
                             └─ a IA escolhe as palavras ──────────────────────▶ modelo
@@ -122,7 +123,7 @@ Estudo: o FSRS decide quando cada carta volta
 
 | Decisão | Por quê |
 |---|---|
-| OpenRouter grátis no texto, Gemini de reserva e na voz | O Gemini dava 503/504 com frequência; o OpenRouter tem modelos grátis (com limite de uso) numa API no formato da OpenAI. O Gemini continua como reserva e faz a voz |
+| Gemini, com o modelo certo para cada etapa | Escolher as palavras do tema pede um modelo mais forte (com só Flash-Lite as sugestões fugiam do tema); as facetas, que fazem muitas chamadas, ficam no Flash-Lite, que tem limite grátis maior. Groq, OpenRouter e OpenAI foram testados como alternativa e ficaram como opção desligada |
 | Worker no GitHub Actions | O EmbeddingGemma 2 não cabe numa função da Vercel e os Spaces do Hugging Face deixaram de ser grátis; o Actions roda sob demanda, sem custo |
 | Modelos em variáveis de ambiente | Modelos são aposentados e ficam sobrecarregados. Trocar não exige mexer no código |
 | Erro 503 e falha de rede: nova tentativa. Erro 401 e 429: para | Só repete o que esperar resolve |
@@ -137,7 +138,7 @@ No site publicado, abra o **baralho de exemplo** direto na biblioteca. Para cria
 
 ## Como rodar
 
-Pré-requisitos: Node.js 20 ou mais novo e uma chave do Gemini ([aistudio.google.com/apikey](https://aistudio.google.com/apikey)). Opcional: chave grátis do OpenRouter (`OPENROUTER_API_KEY`, em [openrouter.ai/keys](https://openrouter.ai/keys)), que passa a ser a primeira opção de texto.
+Pré-requisitos: Node.js 20 ou mais novo e uma chave do Gemini ([aistudio.google.com/apikey](https://aistudio.google.com/apikey)). Opcional: chave de Groq, OpenRouter ou OpenAI (ver `.env.example`), que entra antes do Gemini.
 
 ```bash
 npm install
@@ -198,4 +199,4 @@ docs/
 - Levar a carta de imagem para a exportação do Anki
 
 ## Como foi feito
-Construído com IA de ponta a ponta, a partir do projeto de Gabriel Pinto (veja [Origem](#origem)): mockups gerados com uma ferramenta de design com IA; código escrito com o Claude como agente, a partir das minhas decisões de produto e dos meus testes; OpenRouter e Gemini como motor do produto. Detalhes no [diário](docs/processo.md).
+Construído com IA de ponta a ponta, a partir do projeto de Gabriel Pinto (veja [Origem](#origem)): mockups gerados com uma ferramenta de design com IA; código escrito com o Claude como agente, a partir das minhas decisões de produto e dos meus testes; Gemini como motor do produto. Detalhes no [diário](docs/processo.md).

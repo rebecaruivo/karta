@@ -551,6 +551,26 @@ Ideia: para cada palavra, buscar as 5 primeiras fotos na Pexels (a busca vem da 
 
 ---
 
+## Faceta de imagem em produção: o que quebrou no caminho (06–10/12)
+
+O protótipo funcionava no computador; levar para o GitHub Actions e para o app expôs uma falha atrás da outra. Em ordem:
+
+- **Segredo com quebra de linha:** o `DATABASE_URL` colado no GitHub trouxe um Enter no fim e o Postgres recusou a conexão. O worker passou a limpar as pontas de todos os segredos.
+- **Token sem permissão (403):** o site não conseguia acordar o worker. O token precisava de Actions: Read and write. A recusa era ignorada em silêncio; agora aparece no console.
+- **Biblioteca faltando:** o processador de imagem do EmbeddingGemma 2 exige `torchvision`, que no computador já estava instalado.
+- **Modelo do juiz com nome errado:** o alias `gemini-flash-lite-latest` funciona em JavaScript e dá 404 em Python. O worker tenta uma lista de modelos e grava o que respondeu.
+- **Download sem tempo-limite:** passar a URL da foto direto para o modelo deixava o download por conta da biblioteca, que travou 30 minutos numa foto. O worker baixa cada foto com limite de 20 s, e o log mostra o progresso na hora.
+- **Busca em português sem perceber:** os termos em inglês voltavam com a chave sha256 como id e o modelo não a copiava igual; a busca caía no português ("peixe → peixe"). Ids curtos (1, 2, 3) resolveram.
+- **O app desistia das palavras:** quando o worker falhava, a palavra ficava marcada "sem foto" para sempre; quem ia direto para "Estudar" nunca buscava as fotos prontas; e a prévia do baralho não listava a carta de imagem. As três foram corrigidas, com testes.
+
+A lição: cada etapa (site → fila → worker → banco → baralho) precisava de um sinal visível de falha. A maioria dos problemas ficou escondida porque uma etapa engolia o erro da anterior.
+
+**Fotos de moda (08/12).** Palavras fáceis como "tecido" ganhavam fotos de editorial, em que vestido, saia e bolsa aparecem juntos. Os prompts (versão 2) passaram a pedir o objeto sozinho, de perto e com fundo simples, e o juiz responde "nenhuma" quando a foto não levaria primeiro àquela palavra. A versão entra na chave do banco de imagens, então todas as palavras são escolhidas de novo com as regras novas.
+
+**Ocultar cartas (08/12).** Na prévia, um ícone de olho tira a carta do estudo sem apagar o histórico. Ela fica marcada como suspensa "pela pessoa", diferente da suspensão automática de quando uma faceta é desligada, e por isso ligar ou desligar áudio, frase ou imagem não a traz de volta.
+
+**Provedor de texto (07–08/12).** O Gemini deu 503/504 várias vezes. Testei trocar: OpenAI (pago, a conta sairia da minha chave para todos os visitantes), Groq e OpenRouter (grátis, mas não funcionaram bem para mim). Fiquei no Gemini, com o modelo certo para cada etapa: 3.5 Flash só para escolher as palavras (uma chamada por baralho) e Flash-Lite para o resto, com tempo-limite menor para passar logo para o reserva. O código ficou pronto para outro provedor no formato da OpenAI: basta a chave. Quando todos os modelos do Google caem juntos, só um provedor de outra empresa resolve; é o próximo passo se voltar a acontecer.
+
 ## Próximas etapas
 - [x] Áudio de cada carta (Gemini TTS, com a voz do navegador como plano B)
 - [x] Exportação `.apkg` para o Anki
