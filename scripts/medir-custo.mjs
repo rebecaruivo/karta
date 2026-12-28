@@ -10,11 +10,11 @@
 
 import { GoogleGenAI } from "@google/genai";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { gerarPalavras } from "../lib/v2/modulo1.js";
-import { enriquecer } from "../lib/v2/modulo2.js";
-import { usoDaResposta, custoDaChamada, somarCustos, formatarUsd, formatarBrl, PRECOS_CONSULTADOS_EM, COTACAO_USD_BRL } from "../lib/v2/custos.js";
-import { idiomaV2, textoParaVoz } from "../lib/v2/idiomas.js";
-import dicionario from "../lib/v2/dados/hsk.js";
+import { gerarPalavras } from "../src/features/criacao/modulo1-palavras.js";
+import { enriquecer } from "../src/features/criacao/modulo2-facetas.js";
+import { usoDaResposta, custoDaChamada, somarCustos, formatarUsd, formatarBrl, PRECOS_CONSULTADOS_EM, COTACAO_USD_BRL } from "../src/lib/ia/custos.js";
+import { idiomaV2, textoParaVoz } from "../src/lib/idiomas.js";
+import dicionario from "../src/features/criacao/dados/hsk.js";
 
 const [tema = "frutas", qtd = "10", idioma = "zh", nivelArg] = process.argv.slice(2);
 const cfg = idiomaV2(idioma);

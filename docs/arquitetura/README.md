@@ -1,6 +1,6 @@
-# Arquitetura modular de geração de baralhos (v2, em design)
+# Arquitetura modular de geração de baralhos (v2)
 
-Documento: [`Karta_-_Arquitetura_modular_de_geracao_de_baralhos.pdf`](Karta_-_Arquitetura_modular_de_geracao_de_baralhos.pdf) · versão 0.2 · status: design, antes da implementação.
+Documento: [`Karta_-_Arquitetura_modular_de_geracao_de_baralhos.pdf`](Karta_-_Arquitetura_modular_de_geracao_de_baralhos.pdf) · versão 0.2, escrita antes da implementação. O que ela descreve já está no ar; o código fica em [`src/features/criacao`](../../src/features/criacao).
 
 Protótipo visual das cartas: [`cartas-por-conexao.html`](cartas-por-conexao.html).
 

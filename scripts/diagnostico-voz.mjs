@@ -5,7 +5,7 @@
 
 import { GoogleGenAI } from "@google/genai";
 import { writeFileSync, mkdirSync } from "node:fs";
-import { pcmParaWav, removerCertificadoC2PA } from "../lib/wav.js";
+import { pcmParaWav, removerCertificadoC2PA } from "../src/features/audio/wav.js";
 
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const TEXTO = "你好，我喜欢吃苹果。"; // "Olá, eu gosto de comer maçã."

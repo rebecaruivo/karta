@@ -92,9 +92,9 @@ conferir([g[0] for g in banco.gravadas] == ["img:a"] and banco.erros == ["img:b"
 conferir(banco.gravadas[0][2].entrada == 3000 + 100 // 4, "o custo dos termos é dividido entre as palavras da rodada")
 
 print("\n— Coerência com o site")
-versao_js = re.search(r"VERSAO_IMAGEM = (\d+)", (w.RAIZ / "lib/v2/imagens.js").read_text(encoding="utf-8")).group(1)
-conferir(int(versao_js) == w.PROMPTS["versao"], "a versão em lib/v2/imagens.js é a mesma de prompts-imagem.json")
-max_js = re.search(r"MAX_TENTATIVAS = (\d+)", (w.RAIZ / "lib/v2/bancoImagens.js").read_text(encoding="utf-8")).group(1)
+versao_js = re.search(r"VERSAO_IMAGEM = (\d+)", (w.RAIZ / "src/features/imagens/imagens.js").read_text(encoding="utf-8")).group(1)
+conferir(int(versao_js) == w.PROMPTS["versao"], "a versão em src/features/imagens/imagens.js é a mesma de prompts-imagem.json")
+max_js = re.search(r"MAX_TENTATIVAS = (\d+)", (w.RAIZ / "src/features/imagens/bancoImagens.js").read_text(encoding="utf-8")).group(1)
 conferir(int(max_js) == w.MAX_TENTATIVAS, "o limite de tentativas é o mesmo no site e no worker")
 
 print("\nTodos os testes passaram." if not falhas else f"\n{falhas} verificação(ões) falharam.")
