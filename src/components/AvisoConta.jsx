@@ -3,7 +3,7 @@
 // para a conta os baralhos que estão só neste navegador.
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { estadoDados, baralhosSoNoNavegador, levarParaConta } from "@/lib/dados/cliente";
+import { estadoDados, baralhosSoNoNavegador, levarParaConta } from "@/features/baralhos/cliente";
 
 export default function AvisoConta({ ligado }) {
   const [estado, setEstado] = useState(null);

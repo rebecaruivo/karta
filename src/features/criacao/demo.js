@@ -1,7 +1,7 @@
 // Baralho de exemplo da v2, estático em public/demo-v2.
 // Cria o baralho, as palavras e as cartas no repositório e copia os áudios.
 
-import { obterRepo } from "../../lib/dados/cliente.js";
+import { obterRepo } from "../baralhos/cliente.js";
 import { facetasDoBaralho } from "./modulo3-pontes.js";
 
 export async function carregarDemoV2() {

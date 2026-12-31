@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { obterRepo, facetasDe } from "@/lib/dados/cliente";
+import { obterRepo, facetasDe } from "@/features/baralhos/cliente";
 import { montarFila } from "@/features/estudo/sessao";
 import Carta from "@/components/Carta";
 import { gerarAudiosDoBaralho } from "@/features/audio/gerarAudios";

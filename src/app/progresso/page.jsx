@@ -4,7 +4,7 @@
 import "./progresso.css";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { obterRepo } from "@/lib/dados/cliente";
+import { obterRepo } from "@/features/baralhos/cliente";
 import { calcularProgresso, resumoParaIA } from "@/features/estudo/progresso";
 import { MINIMO_RESPOSTAS, NOMES_CARTAS } from "@/features/estudo/analise";
 import { idiomaV2 } from "@/lib/idiomas";

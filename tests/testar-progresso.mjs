@@ -1,6 +1,6 @@
 // Testes da aba "Meu progresso" (src/features/estudo/progresso.js). Uso: npm run testar:progresso
 import { limparAnalise, traduzirResumo, analisarProgresso, INSTRUCAO_SISTEMA } from "../src/features/estudo/analise.js";
-import { criarRepositorio } from "../src/lib/dados/repositorio.js";
+import { criarRepositorio } from "../src/features/baralhos/repositorio.js";
 import { adaptadorMemoria, ESQUEMA } from "../src/lib/dados/adaptadores.js";
 import { TABELAS, paraLinha, paraRegistro } from "../src/lib/dados/dadosServidor.js";
 import { montarFila } from "../src/features/estudo/sessao.js";

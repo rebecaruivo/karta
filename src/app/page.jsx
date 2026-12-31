@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { obterRepo } from "@/lib/dados/cliente";
+import { obterRepo } from "@/features/baralhos/cliente";
 import { carregarDemoV2 } from "@/features/criacao/demo.js";
 import { idiomaV2 } from "@/lib/idiomas.js";
 

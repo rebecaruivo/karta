@@ -9,7 +9,7 @@ import { montarFila, espacarPalavras } from "../src/features/estudo/sessao.js";
 import { separarPorGloss, separarRepetidas, escritasDoBaralho } from "../src/features/criacao/edicao.js";
 import { chavePalavra, consultarBanco, concluirComBanco, bancoPalavrasMemoria } from "../src/features/criacao/bancoPalavras.js";
 import { bancoPalavrasPostgres, ESQUEMA } from "../src/features/criacao/bancoPalavrasPostgres.js";
-import { criarRepositorio } from "../src/lib/dados/repositorio.js";
+import { criarRepositorio } from "../src/features/baralhos/repositorio.js";
 import { adaptadorMemoria, adaptadorIndexedDB, adaptadorServidor, adaptadorMisto } from "../src/lib/dados/adaptadores.js";
 import { TABELAS, montarSQL, paraLinha, paraRegistro, executar, reiniciarEsquema } from "../src/lib/dados/dadosServidor.js";
 import { podeGerarAudio, usaGravacao, usaVozDoNavegador } from "../src/lib/preferencias.js";

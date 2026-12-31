@@ -1,7 +1,7 @@
 // Testes da conta da avaliação de imagens (sem rede)
 import { escolher, melhorLimite, avaliar } from "../src/features/imagens/avaliacaoImagens.js";
 import { chaveImagem, dispararWorker } from "../src/features/imagens/imagens.js";
-import { criarRepositorio } from "../src/lib/dados/repositorio.js";
+import { criarRepositorio } from "../src/features/baralhos/repositorio.js";
 import { adaptadorMemoria } from "../src/lib/dados/adaptadores.js";
 import { montarPalavraEnriquecida } from "../src/features/criacao/facetas.js";
 import { cartasPorPalavra } from "../src/features/criacao/modulo3-pontes.js";

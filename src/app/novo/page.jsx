@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { lerPalavras, validarTema, LIMITES } from "@/features/criacao/portaEntrada";
-import { obterRepo } from "@/lib/dados/cliente";
+import { obterRepo } from "@/features/baralhos/cliente";
 import { registrarEvento } from "@/features/painel/eventos";
 import { cabecalhosComChave } from "@/lib/ia/chave";
 import { obterFacetasPadrao } from "@/lib/preferencias";

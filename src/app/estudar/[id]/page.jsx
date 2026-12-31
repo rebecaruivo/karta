@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { obterRepo } from "@/lib/dados/cliente";
+import { obterRepo } from "@/features/baralhos/cliente";
 import { facetasDoBaralho } from "@/features/criacao/modulo3-pontes";
 import { montarFila, espacarPalavras } from "@/features/estudo/sessao";
 import { responder, RESPOSTAS } from "@/features/estudo/srs";

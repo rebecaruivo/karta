@@ -5,7 +5,7 @@
 // Funciona com qualquer adaptador (IndexedDB no navegador, memória nos testes).
 // ─────────────────────────────────────────────────────────────
 
-import { CATALOGO_PONTES, montarCartas, pontesDoBaralho, facetasDoBaralho, FACETAS_PADRAO } from "../../features/criacao/modulo3-pontes.js";
+import { CATALOGO_PONTES, montarCartas, pontesDoBaralho, facetasDoBaralho, FACETAS_PADRAO } from "../criacao/modulo3-pontes.js";
 
 const agoraISO = () => new Date().toISOString();
 

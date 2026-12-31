@@ -183,6 +183,7 @@ karta/
 │   ├── components/                 carta, menus, avisos, visão do painel
 │   │
 │   ├── features/                   O QUE O KARTA FAZ
+│   │   ├── baralhos/               operações sobre os baralhos da pessoa
 │   │   ├── criacao/                da palavra até a carta
 │   │   │   ├── portaEntrada.js     1. valida o tema ou a lista digitada
 │   │   │   ├── modulo1-palavras.js 2. a IA escolhe as palavras (só com tema)
@@ -201,7 +202,7 @@ karta/
 │   │
 │   └── lib/                        O QUE SUSTENTA
 │       ├── auth/                   login e quem é administradora
-│       ├── dados/                  baralhos da pessoa: navegador ou Postgres
+│       ├── dados/                  onde os dados ficam: navegador ou Postgres
 │       ├── ia/                     provedores, chaves e custo das chamadas
 │       ├── idiomas.js              regras dos 5 idiomas
 │       └── preferencias.js         ajustes guardados no navegador

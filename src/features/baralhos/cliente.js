@@ -3,8 +3,8 @@
 // Com login (fase 2): baralhos, cartas e progresso no banco (/api/v2/dados);
 // os áudios continuam neste navegador e o catálogo de pontes vem do código.
 import { criarRepositorio } from "./repositorio.js";
-import { adaptadorIndexedDB, adaptadorServidor, adaptadorMisto, adaptadorMemoria } from "./adaptadores.js";
-import { sessaoAtual } from "../auth/client.js";
+import { adaptadorIndexedDB, adaptadorServidor, adaptadorMisto, adaptadorMemoria } from "../../lib/dados/adaptadores.js";
+import { sessaoAtual } from "../../lib/auth/client.js";
 
 let repo = null;
 let estado = null; // { modo: "conta" | "navegador", usuario }

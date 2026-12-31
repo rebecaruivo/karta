@@ -6,7 +6,7 @@
 // A carta não guarda conteúdo: lê as facetas da palavra (modelo de CauanGS).
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useRef, useState } from "react";
-import { facetasDe, obterRepo } from "@/lib/dados/cliente";
+import { facetasDe, obterRepo } from "@/features/baralhos/cliente";
 import { CATALOGO_PONTES } from "@/features/criacao/modulo3-pontes";
 import { obterModoAudio, usaGravacao, usaVozDoNavegador } from "@/lib/preferencias";
 import {
