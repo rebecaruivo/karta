@@ -26,12 +26,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-PROMPTS = json.loads((RAIZ / "lib" / "v2" / "prompts-imagem.json").read_text(encoding="utf-8"))
+PROMPTS = json.loads((RAIZ / "src" / "features" / "imagens" / "prompts-imagem.json").read_text(encoding="utf-8"))
 
 FOTOS_BUSCADAS = 5
 FOTOS_PARA_O_JUIZ = 3
 LOTE = 40                 # palavras por rodada (a Pexels permite 200 buscas por hora)
-MAX_TENTATIVAS = 3        # igual a lib/v2/bancoImagens.js
+MAX_TENTATIVAS = 3        # igual a src/features/imagens/bancoImagens.js
 # Em ordem de preferência. O alias "gemini-flash-lite-latest" não é aceito pela API em Python (404),
 # então vêm primeiro os ids explícitos; o primeiro que responder fica para a rodada inteira.
 MODELOS_JUIZ = [m.strip() for m in os.environ.get("GEMINI_JUDGE_MODEL", "gemini-3.1-flash-lite,gemini-3.5-flash-lite,gemini-flash-lite-latest").split(",") if m.strip()]

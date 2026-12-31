@@ -4,7 +4,7 @@ O Karta mede em dinheiro quanto custa cada coisa que faz com IA: criar um baralh
 
 ## Como o custo é calculado
 
-1. **Tokens reais.** Toda resposta do Gemini traz `usageMetadata`: tokens de entrada, de saída e de "pensamento". O app lê esse campo em cada chamada ([`lib/v2/custos.js`](../lib/v2/custos.js), função `usoDaResposta`).
+1. **Tokens reais.** Toda resposta do Gemini traz `usageMetadata`: tokens de entrada, de saída e de "pensamento". O app lê esse campo em cada chamada ([`src/lib/ia/custos.js`](../src/lib/ia/custos.js), função `usoDaResposta`).
 2. **O modelo que respondeu.** O campo `modelVersion` diz qual modelo atendeu de fato. Isso importa porque `gemini-flash-lite-latest` é um apelido e a cobrança é do modelo para o qual ele aponta.
 3. **Preço do plano pago.** Tokens × tabela de preços (US$ por milhão de tokens, consultada em 26/11/2026 na [página de preços da API](https://ai.google.dev/gemini-api/docs/pricing)). O pensamento é cobrado como saída, e nos modelos de voz a saída é áudio, que tem preço próprio.
 4. **Modelo fora da tabela.** Usa o preço da família (o mais caro dela, por segurança) e marca o valor como **estimado**. Modelo desconhecido de todo fica sem preço (`null`), nunca zero: zero seria mentir.
@@ -35,7 +35,7 @@ O painel divide o custo pelo que cada transação entregou: custo de uma palavra
 
 ## Primeira medição: Módulo 2, 10 palavras
 
-Medida no protótipo de 15/11 ([`scripts/prototipo-modulo2.mjs`](../scripts/prototipo-modulo2.mjs)), com os mesmos 10 palavras nos dois modelos:
+Medida no protótipo de 15/11 ([`prototipos/prototipo-modulo2.mjs`](../prototipos/prototipo-modulo2.mjs)), com os mesmos 10 palavras nos dois modelos:
 
 | Modelo | Tokens (entrada / saída / pensamento) | Tempo | Custo das 10 palavras | Por palavra |
 |---|---|---|---|---|
@@ -69,10 +69,10 @@ O que a medição mostrou:
 
 ## Banco de áudios: atacando os 80% (03/12)
 
-Com a medição apontando a voz como 80% do custo, as gravações passaram a ser reaproveitadas como as palavras ([`lib/v2/bancoAudios.js`](../lib/v2/bancoAudios.js)):
+Com a medição apontando a voz como 80% do custo, as gravações passaram a ser reaproveitadas como as palavras ([`src/features/audio/bancoAudios.js`](../src/features/audio/bancoAudios.js)):
 
 - **Chave:** idioma + texto exato + voz + versão. O modelo que gerou não entra na chave, porque qualquer gravação boa do mesmo texto com a mesma voz serve.
-- **Fluxo na rota `/api/voz`:** procura a chave; se achar, devolve a gravação guardada (custo zero, sem chamar o Gemini e sem precisar de chave). Se não achar, gera, responde e só depois guarda (`after`), para a pessoa não esperar o envio.
+- **Fluxo na rota `/api/v2/voz`:** procura a chave; se achar, devolve a gravação guardada (custo zero, sem chamar o Gemini e sem precisar de chave). Se não achar, gera, responde e só depois guarda (`after`), para a pessoa não esperar o envio.
 - **Só entra o que é do banco de palavras** (a palavra, a leitura em kana ou a frase). Ninguém consegue usar a rota para guardar um texto qualquer.
 - **Onde:** arquivos no Vercel Blob (grátis até 1 GB e 2.000 envios por mês no plano Hobby); chave e endereço no Postgres. Se o limite estourar, o áudio continua sendo gerado normalmente.
 - **No painel:** gravações reaproveitadas aparecem com custo zero e entram na economia do banco.

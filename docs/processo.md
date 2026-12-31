@@ -20,9 +20,9 @@ O ponto de partida foi o [Agente_Flashcards_Mandarim](https://github.com/Sanches
 | Voz com edge-tts (vozes neurais da Microsoft, acessadas por biblioteca da comunidade) | Áudio separado para a palavra e para a frase | Gemini TTS pela API oficial, modelos reserva e voz do navegador como último recurso |
 | `.apkg` com genanki e 5 tipos de carta (leitura, audição, imagem, tradução reversa, contexto) | A exportação para o Anki e **a ideia de vários tipos de cartão por palavra** | Escrito do zero em JavaScript (sql.js + JSZip), no navegador, com 3 tipos: leitura, audição e produção |
 | Trava de 10 palavras e 20 caracteres por lote (controle de custo) | — | Limites tratados também na resposta: cota, sobrecarga e tempo limite |
-| Script de terminal. Na branch principal, só mandarim; numa [branch de junho/2026](https://github.com/SanchesPinto/Agente_Flashcards_Mandarim/tree/feature/english-and-french-support), inglês e francês, com um arquivo de configuração por idioma (voz, nome do baralho, templates) | A mesma abordagem de configuração por idioma, que o Karta também adotou em `lib/idiomas.js` | App web com 5 idiomas, biblioteca, modo estudo e repetição espaçada |
+| Script de terminal. Na branch principal, só mandarim; numa [branch de junho/2026](https://github.com/SanchesPinto/Agente_Flashcards_Mandarim/tree/feature/english-and-french-support), inglês e francês, com um arquivo de configuração por idioma (voz, nome do baralho, templates) | A mesma abordagem de configuração por idioma, que o Karta também adotou em `src/lib/idiomas.js` | App web com 5 idiomas, biblioteca, modo estudo e repetição espaçada |
 
-O código dele continua neste repositório, em [`v1-python/`](../v1-python), com o histórico de commits original. **Nenhuma linha de código foi reaproveitada:** o projeto do Gabriel é Python e o Karta é JavaScript, escrito do zero. Os mockups do Karta foram desenhados a partir do pipeline dele, por isso o escopo é o mesmo.
+O código dele continua neste repositório, em [`legado/`](../legado), com o histórico de commits original. **Nenhuma linha de código foi reaproveitada:** o projeto do Gabriel é Python e o Karta é JavaScript, escrito do zero. Os mockups do Karta foram desenhados a partir do pipeline dele, por isso o escopo é o mesmo.
 
 ---
 
@@ -37,13 +37,13 @@ Eu tinha quatro telas desenhadas a partir do pipeline do Gabriel (Biblioteca, Ge
 | Precisa de backend? | Não: uma rota `/api` do Next.js | Vira função serverless; guarda a chave da API fora do navegador |
 | Banco de dados? | Não: `localStorage` | MVP sem login. Limite aceito: os dados ficam num navegador |
 
-**A engenharia de prompt** ([lib/prompt.js](../lib/prompt.js)) foi pensada em três camadas:
+**A engenharia de prompt** ([lib/prompt.js](https://github.com/rebecaruivo/karta/blob/v1-final/lib/prompt.js)) foi pensada em três camadas:
 1. **Instrução de sistema** com regras de qualidade. A mais importante: a frase de exemplo não pode usar palavras mais difíceis que o nível pedido. Sem essa regra, o modelo escreve frases bonitas que o aluno não consegue ler.
 2. **Regras por idioma** vindas de um arquivo de configuração (pinyin com marca de tom, hiragana com romaji, fonética IPA). Telas e prompt leem do mesmo arquivo, então nunca ficam fora de sincronia.
-3. **Saída estruturada:** um schema JSON obriga o formato da resposta. E como o schema garante o formato, mas não a qualidade, [lib/validar.js](../lib/validar.js) descarta cartas repetidas ou incompletas.
+3. **Saída estruturada:** um schema JSON obriga o formato da resposta. E como o schema garante o formato, mas não a qualidade, [lib/validar.js](https://github.com/rebecaruivo/karta/blob/v1-final/lib/validar.js) descarta cartas repetidas ou incompletas.
 
 ## Dia 2 (14/11): as telas e o primeiro teste real
-As quatro telas do mockup viraram componentes. Entrou a repetição espaçada ([lib/repeticao.js](../lib/repeticao.js)): errou, a carta volta na mesma sessão; acertou com segurança, o intervalo cresce 2,5×. Com 7 dias de intervalo, a carta conta como dominada. A lógica foi testada isoladamente antes de ir para a tela.
+As quatro telas do mockup viraram componentes. Entrou a repetição espaçada ([lib/repeticao.js](https://github.com/rebecaruivo/karta/blob/v1-final/lib/repeticao.js)): errou, a carta volta na mesma sessão; acertou com segurança, o intervalo cresce 2,5×. Com 7 dias de intervalo, a carta conta como dominada. A lógica foi testada isoladamente antes de ir para a tela.
 
 No primeiro teste com a API, nada funcionou. Seis problemas, em sequência:
 
@@ -74,7 +74,7 @@ No primeiro teste com a API, nada funcionou. Seis problemas, em sequência:
 
 **O chiado no final.** No teste, todo áudio terminava com um ruído. Medi as amostras: os modelos `2.5` e `3.1` terminavam em silêncio, mas os da família `3.8` tinham ~160 ms de chiado forte depois da fala. Lendo os bytes finais, encontrei texto no meio do som: "Google LLC", "C2PA OCSP Responder" e uma assinatura digital. Era um **certificado de procedência C2PA** (Content Credentials), que o Google anexa para provar que o áudio foi gerado por IA. Como o áudio vem cru, sem envelope de arquivo, o certificado fica colado nas amostras e é tocado como se fosse som.
 
-A correção ([`lib/wav.js`](../lib/wav.js)) procura a marca `C2PA` seguida da caixa JUMBF (`jumb`) e corta o áudio ali: 7.664 bytes removidos nos modelos 3.8, nenhum nos outros. Para os áudios já salvos com chiado, os áudios ganharam um número de versão: quando o processo de geração muda, o app trata os antigos como desatualizados e oferece gerar de novo.
+A correção ([`src/features/audio/wav.js`](../src/features/audio/wav.js)) procura a marca `C2PA` seguida da caixa JUMBF (`jumb`) e corta o áudio ali: 7.664 bytes removidos nos modelos 3.8, nenhum nos outros. Para os áudios já salvos com chiado, os áudios ganharam um número de versão: quando o processo de geração muda, o app trata os antigos como desatualizados e oferece gerar de novo.
 
 **O que aprendi:** "o modelo devolveu áudio" não quer dizer que tudo o que veio é áudio. Conferir os bytes de verdade mostrou um dado que nenhuma documentação tinha mencionado.
 
@@ -90,7 +90,7 @@ A correção ([`lib/wav.js`](../lib/wav.js)) procura a marca `C2PA` seguida da c
 | Uma nota por palavra, com 3 cartões: leitura, audição, produção | A ideia de vários cartões por palavra veio do projeto do Gabriel (que usava 5). Escolhi 3: sem imagem no Karta, e cada tipo a mais multiplica as revisões diárias |
 | Cartão de audição só existe se houver áudio | Regra do próprio Anki (`req`): sem o campo exigido, o cartão não é criado |
 | IDs estáveis (hash do id do baralho) | Exportar de novo atualiza as cartas no Anki em vez de duplicar |
-| [`lib/apkg.js`](../lib/apkg.js) sem dependência do navegador | Permite um teste automático no Node |
+| [`lib/apkg.js`](https://github.com/rebecaruivo/karta/blob/v1-final/lib/apkg.js) sem dependência do navegador | Permite um teste automático no Node |
 
 **O teste real mudou a ordem do áudio.** Na primeira exportação de verdade, a cota gratuita de voz acabou depois de 5 áudios: 3 palavras e 2 frases, ou seja, só 3 cartões de audição em 10 palavras. Como esse cartão só precisa do áudio da palavra, mudei a geração para fazer primeiro a palavra de todas as cartas e só depois as frases. Com a mesma cota de 5 áudios, a simulação dá 5 cartões de audição. O app continua parando no limite sem perder nada, e a próxima rodada segue de onde parou.
 
@@ -104,8 +104,8 @@ Num site público, a chave do Gemini no servidor seria usada por qualquer visita
 | Peça | Como funciona |
 |---|---|
 | Baralho de exemplo em `public/demo` | Abre na hora, sem chave e sem cota. Os IDs das cartas ganham o prefixo `demo-` ao importar, para não misturar com baralhos reais |
-| Chave do visitante ([`lib/chave.js`](../lib/chave.js)) | Fica só no navegador dele e vai no cabeçalho `x-gemini-key` de cada pedido |
-| Escolha da chave no servidor ([`lib/chaveServidor.js`](../lib/chaveServidor.js)) | Usa a do visitante; se não houver, a do `.env.local` (só existe no meu computador). No Vercel nenhuma chave é configurada |
+| Chave do visitante ([`src/lib/ia/chave.js`](../src/lib/ia/chave.js)) | Fica só no navegador dele e vai no cabeçalho `x-gemini-key` de cada pedido |
+| Escolha da chave no servidor ([`src/lib/ia/chaveServidor.js`](../src/lib/ia/chaveServidor.js)) | Usa a do visitante; se não houver, a do `.env.local` (só existe no meu computador). No Vercel nenhuma chave é configurada |
 | Tela de Configurações | Explica como criar a chave e como ela é usada; permite remover a qualquer momento |
 
 **Um segundo certificado C2PA.** Ao conferir o `.apkg` do exemplo, encontrei de novo um certificado C2PA nos áudios, agora assinado pela Anthropic ("Anthropic Claude Content Signing"): os arquivos de `public/demo` passaram pelo ambiente do Claude, que assina o que gera. A diferença para o caso do Gemini é que aqui o certificado está num bloco próprio do formato WAV, depois do fim do áudio indicado no cabeçalho. Os tocadores pulam esse bloco, então não há chiado. É o jeito padrão de embutir procedência num WAV, e ele documenta que o arquivo passou por uma IA.
@@ -120,7 +120,7 @@ O Karta foi publicado no Vercel. No primeiro teste com um baralho de japonês, a
 | Correção | Por quê |
 |---|---|
 | A rota de voz informa o idioma (`languageCode`) e tenta sem ele se o modelo recusar | Diz ao modelo qual língua falar |
-| No japonês, palavra sem kana vai para a voz pela leitura em hiragana ([`lib/textoVoz.js`](../lib/textoVoz.js)) | Garante a língua certa mesmo se o campo de idioma for ignorado |
+| No japonês, palavra sem kana vai para a voz pela leitura em hiragana ([`lib/textoVoz.js`](https://github.com/rebecaruivo/karta/blob/v1-final/lib/textoVoz.js)) | Garante a língua certa mesmo se o campo de idioma for ignorado |
 | Cada áudio guarda o texto que o gerou | Só os áudios cujo texto mudou são refeitos: no teste, apenas 水 em japonês. Nada de gastar a cota gerando tudo de novo |
 
 **2. Verso das cartas inconsistente.** O verso mostrava a palavra pequena no canto e a pronúncia grande no centro; no japonês, o kanji ia para o canto e o hiragana para o centro. Agora todos os idiomas seguem o mesmo padrão da frente: a palavra grande no centro, a pronúncia logo abaixo. Em palavras escritas só em kana, a leitura não repete a palavra (mostra só o romaji).
@@ -141,7 +141,7 @@ A v2 muda o cerne do Karta: a unidade central passa a ser a palavra com suas fac
 - A versão lenta do áudio é tocada mais devagar no navegador, sem gerar um segundo arquivo (a cota de voz é curta).
 - 10 palavras por chamada, por causa do limite de pedidos por minuto.
 
-Antes de chamar a IA, 24 testes automáticos ([`scripts/testar-v2.mjs`](../scripts/testar-v2.mjs)) cobrem a porta de entrada, a lacuna em três idiomas, a validação do perfil mandarim e o formato das facetas.
+Antes de chamar a IA, 24 testes automáticos ([`tests/testar-v2.mjs`](../tests/testar-v2.mjs)) cobrem a porta de entrada, a lacuna em três idiomas, a validação do perfil mandarim e o formato das facetas.
 
 **Três rodadas com a mesma lista**, que tem casos difíceis de propósito (palavras ambíguas, verbo genérico, "saudade"). Relatórios em [`prototipos/`](../prototipos/).
 
@@ -162,9 +162,9 @@ Antes de chamar a IA, 24 testes automáticos ([`scripts/testar-v2.mjs`](../scrip
 ---
 
 ## v2 · Módulo 3 e a regra das cartas irmãs (15/11)
-O **Módulo 3** ([`lib/v2/pontes.js`](../lib/v2/pontes.js)) transforma facetas em cartas. O catálogo de 7 pontes da seção 6.1 virou dados: cada ponte guarda os tipos de faceta da frente e do verso (como na modelagem do CauanGS) e um `layout` com o que a carta exibe. Uma ponte só vira carta se as facetas que ela mostra estiverem prontas; o áudio é a exceção, porque, pendente, a carta usa a voz do navegador. Quando uma carta não é criada, o motivo fica registrado (ex.: "frase sem lacuna válida").
+O **Módulo 3** ([`src/features/criacao/modulo3-pontes.js`](../src/features/criacao/modulo3-pontes.js)) transforma facetas em cartas. O catálogo de 7 pontes da seção 6.1 virou dados: cada ponte guarda os tipos de faceta da frente e do verso (como na modelagem do CauanGS) e um `layout` com o que a carta exibe. Uma ponte só vira carta se as facetas que ela mostra estiverem prontas; o áudio é a exceção, porque, pendente, a carta usa a voz do navegador. Quando uma carta não é criada, o motivo fica registrado (ex.: "frase sem lacuna válida").
 
-**O problema das irmãs.** Sete cartas da mesma palavra no mesmo dia entregam a resposta umas das outras: depois de ver 水 → "água", a carta "áudio → 水" vira trivial. A fila do dia ([`lib/v2/sessao.js`](../lib/v2/sessao.js)) aplica a regra do Anki: **no máximo uma carta por palavra por dia**; as irmãs ficam para os dias seguintes. Isso não contradiz o documento ("todas as pontes valem ao mesmo tempo"): as 7 cartas existem desde o início, só a apresentação é espaçada. Proposta de ordem, da mais fácil para a mais difícil: reconhecer a palavra escrita, depois o áudio, depois a frase e, por último, produzir a frase.
+**O problema das irmãs.** Sete cartas da mesma palavra no mesmo dia entregam a resposta umas das outras: depois de ver 水 → "água", a carta "áudio → 水" vira trivial. A fila do dia ([`src/features/estudo/sessao.js`](../src/features/estudo/sessao.js)) aplica a regra do Anki: **no máximo uma carta por palavra por dia**; as irmãs ficam para os dias seguintes. Isso não contradiz o documento ("todas as pontes valem ao mesmo tempo"): as 7 cartas existem desde o início, só a apresentação é espaçada. Proposta de ordem, da mais fácil para a mais difícil: reconhecer a palavra escrita, depois o áudio, depois a frase e, por último, produzir a frase.
 
 **Com o resultado real do protótipo:** 10 palavras → 70 cartas, nenhuma deixou de ser criada; no primeiro dia, 10 cartas (uma por palavra, começando por Palavra → Significado) e 60 irmãs para os próximos dias.
 
@@ -175,7 +175,7 @@ Testes: 37 no total (`npm run testar:v2`). Um deles falhou na primeira execuçã
 ## v2 · Armazenamento (15/11)
 As tabelas da modelagem do CauanGS (`concepts`, `facets`, `bridge_templates`, `user_cards`), mais `decks` (documento de arquitetura) e `arquivos` (os áudios), agora ficam no **IndexedDB** do navegador, num banco separado da v1 (`karta-v2`). Não há tabela de usuários: cada navegador é de uma pessoa.
 
-**Repositório separado do armazenamento.** As operações ([`lib/v2/banco.js`](../lib/v2/banco.js)) falam com um adaptador ([`lib/v2/adaptadores.js`](../lib/v2/adaptadores.js)) que oferece sempre as mesmas cinco operações. Há dois: o IndexedDB, para o navegador, e um em memória, para os testes, já que o IndexedDB não existe no Node. Os mesmos testes rodam nos dois; para o do navegador, usa-se um simulador de IndexedDB instalado como dependência de desenvolvimento.
+**Repositório separado do armazenamento.** As operações ([`src/features/baralhos/repositorio.js`](../src/features/baralhos/repositorio.js)) falam com um adaptador ([`src/lib/dados/adaptadores.js`](../src/lib/dados/adaptadores.js)) que oferece sempre as mesmas cinco operações. Há dois: o IndexedDB, para o navegador, e um em memória, para os testes, já que o IndexedDB não existe no Node. Os mesmos testes rodam nos dois; para o do navegador, usa-se um simulador de IndexedDB instalado como dependência de desenvolvimento.
 
 O repositório cobre o que o documento pede para a tela do baralho: adicionar palavras sem reprocessar as antigas, excluir palavra (com facetas, cartas e áudio), suspender carta, áudio sob demanda e editar faceta. A edição segue a seção 6.4 (reinicia as cartas que usam a faceta e deixa o áudio pendente se a escrita ou a frase mudou), com uma proposta nossa: `reiniciar: false` para correções pequenas, como um acento, que não deveriam apagar o histórico de estudo. A função `cartasAfetadas` permite à interface avisar quantas cartas serão reiniciadas antes de confirmar: no teste, editar a escrita afeta 5 das 7 cartas da palavra.
 
@@ -186,13 +186,13 @@ O repositório cobre o que o documento pede para a tela do baralho: adicionar pa
 ## v2 · Repetição espaçada com FSRS (15/11)
 A questão em aberto sobre o algoritmo (seção 10.2 do documento) foi decidida pelo **FSRS**, usando a biblioteca oficial **ts-fsrs**, mantida pelos autores do algoritmo. Implementar as fórmulas à mão seria arriscado; integrar uma biblioteca confiável e adaptá-la ao modelo é o trabalho que importa aqui. A modelagem do CauanGS já usava os nomes do FSRS (`stability`, `difficulty`, `due_at`), o que facilitou.
 
-| FSRS | Modelo (`user_cards`) | Como ficou ([`lib/v2/srs.js`](../lib/v2/srs.js)) |
+| FSRS | Modelo (`user_cards`) | Como ficou ([`src/features/estudo/srs.js`](../src/features/estudo/srs.js)) |
 |---|---|---|
 | 4 estados (com Relearning) | NEW, LEARNING, REVIEW | Relearning (errar uma carta que já sabia) vira LEARNING |
 | Campos internos (`scheduled_days`, `learning_steps`) | Não existem | Guardados em `srs_extra` (proposta) |
 | 4 notas (Again, Hard, Good, Easy) | 3 botões do Karta | Difícil = Again, Médio = Hard, Fácil = Good |
 
-Com o algoritmo de verdade, as respostas "Fácil" seguidas espaçam a carta em **2 → 13 → 48 → 173 → 521 dias**. Os testes ([`scripts/testar-srs.mjs`](../scripts/testar-srs.mjs)) verificam comportamento, não números decorados: quanto melhor a resposta, mais tarde a carta volta; o intervalo cresce a cada acerto; errar uma carta madura a devolve no mesmo dia, conta um lapso e reduz a estabilidade.
+Com o algoritmo de verdade, as respostas "Fácil" seguidas espaçam a carta em **2 → 13 → 48 → 173 → 521 dias**. Os testes ([`tests/testar-srs.mjs`](../tests/testar-srs.mjs)) verificam comportamento, não números decorados: quanto melhor a resposta, mais tarde a carta volta; o intervalo cresce a cada acerto; errar uma carta madura a devolve no mesmo dia, conta um lapso e reduz a estabilidade.
 
 Duas coisas apareceram no caminho:
 - **A regra das irmãs escondia a própria carta errada.** Com o FSRS, a carta errada volta em minutos, mas a fila do dia a tratava como "palavra já estudada hoje". A regra passou a barrar só as irmãs; um teste novo cobre o caso.
@@ -351,7 +351,7 @@ A v2 nasceu só com mandarim. Agora ela aceita **japonês, inglês, francês e e
 
 | Decisão | Por quê |
 |---|---|
-| Perfis em [`lib/v2/idiomas.js`](../lib/v2/idiomas.js) reaproveitando [`lib/idiomas.js`](../lib/idiomas.js) | Nome, níveis, sigla e voz já existiam desde a v1; a v2 acrescenta o que só ela usa: código ISO, formato de leitura e limite de frase |
+| Perfis em [`src/lib/idiomas.js`](../src/lib/idiomas.js) reaproveitando [`src/lib/idiomas.js`](../src/lib/idiomas.js) | Nome, níveis, sigla e voz já existiam desde a v1; a v2 acrescenta o que só ela usa: código ISO, formato de leitura e limite de frase |
 | Códigos ISO no dado (`zh`, `ja`, `en`, `fr`, `es`) | Os baralhos e o banco de palavras da v2 já usavam `zh`; os dados existentes e as palavras já geradas continuam valendo sem migração |
 | Mandarim com pinyin; japonês com hiragana + romaji; inglês, francês e espanhol com IPA | Todos os idiomas mostram como ler a palavra e a frase; a linha de apoio usa o formato natural de cada escrita |
 | Francês e espanhol sem artigo antes da palavra (“pomme”, “manzana”) | A palavra fica limpa, sem o artigo virar parte do que se decora; a frase de exemplo continua mostrando o uso com artigo e gênero |
@@ -375,13 +375,13 @@ A v2 deixou de ser beta e virou o Karta. A v1 saiu da plataforma; o código dela
 | As telas da v2 foram para a raiz (`/`, `/novo`, `/baralho/[id]`, `/estudar/[id]`) | É a única versão que fica; o menu não precisa mais escolher entre “Biblioteca” e “Cartas por conexão” |
 | `/v2/*` e `/baralho/[id]/estudar` redirecionam para as rotas novas | Links e favoritos antigos continuam funcionando |
 | A v1 foi apagada do código, não escondida | Manter duas interfaces e dois modelos de dados dobraria a manutenção sem benefício |
-| Infraestrutura compartilhada ficou: login, configurações, chave, voz, áudio e o `v1-python/` | Só a experiência antiga de baralhos saiu; o que a v2 usa todos os dias continua |
+| Infraestrutura compartilhada ficou: login, configurações, chave, voz, áudio e o `legado/` | Só a experiência antiga de baralhos saiu; o que a v2 usa todos os dias continua |
 | Os baralhos da v1 no `localStorage` não foram migrados | O modelo é outro (uma carta por palavra, sem facetas) e a v2 tem banco próprio; a v1 fica consultável pela tag |
 | O Anki também perdeu o rótulo “v2”: modelos “Karta (cartas por conexão)”, baralho `Karta::Idioma::…` e tags sem `karta-v2` | O que a pessoa importa deve falar do produto, não da versão interna |
 | A documentação atual descreve só a v2; o diário e `docs/v1.md` preservam a história | O README é a vitrine do que existe hoje; a v1 continua registrada para quem quiser estudar as decisões anteriores |
 | O `testar:apkg` passou a testar só a v2 | Os testes da v1 saíram junto com o código; os casos de mandarim, francês e japonês cobrem os dois modelos de Anki |
 
-Nomes internos como `lib/v2`, `app/api/v2` e o banco `karta-v2` foram mantidos de propósito: mudá-los não traz benefício para quem usa e poderia perder os dados já salvos no navegador. Eles estão registrados aqui para não parecerem esquecimento.
+Nomes internos como `lib/v2`, `app/api/v2` e o banco `karta-v2` foram mantidos de propósito: mudá-los não traz benefício para quem usa e poderia perder os dados já salvos no navegador. Eles estão registrados aqui para não parecerem esquecimento. (Em 28/12 o `lib/v2` foi reorganizado; veja [a entrada desse dia](#organização-das-pastas-2812).)
 
 ---
 
@@ -438,7 +438,7 @@ O painel (`/painel`, só para administradoras) foi refeito por dentro e por fora
 - **Banco de palavras no painel:** palavras guardadas, quantas vezes foram reaproveitadas (cada reaproveitamento é uma palavra entregue sem chamar a IA) e, a partir de agora, que fração das palavras dos baralhos novos veio do banco. Para isso o evento `baralho_criado` passou a levar `n_do_banco`. É a métrica que mostra a economia de tokens.
 - **Baralhos por idioma** nos últimos 30 dias.
 - **Gráfico acessível sem JavaScript:** a página é um componente de servidor, então a dica das barras aparece só com CSS, com mouse ou teclado (Tab). Cada gráfico tem "Ver os números".
-- **Testável:** a transformação dos números brutos no que a tela mostra virou funções puras (`lib/v2/painel.js`), com `npm run testar:painel` (14 verificações). A parte visual ficou num componente separado, o que permitiu renderizar a tela com dados de exemplo e conferir o resultado no navegador antes de publicar.
+- **Testável:** a transformação dos números brutos no que a tela mostra virou funções puras (`src/features/painel/painel.js`), com `npm run testar:painel` (14 verificações). A parte visual ficou num componente separado, o que permitiu renderizar a tela com dados de exemplo e conferir o resultado no navegador antes de publicar.
 
 ---
 
@@ -469,7 +469,7 @@ Lição: teste com outra pessoa acha em minutos o que os testes automáticos nã
 ## Custo por transação (26/11)
 Pergunta de produto: quanto custa, em dinheiro, cada coisa que o Karta faz com IA? Antes, o app sabia contar tokens; agora sabe dizer quanto custaria pagar por eles.
 
-- **De onde vem o número:** cada resposta do Gemini traz os tokens usados e o modelo que respondeu de fato (`modelVersion`; o apelido `gemini-flash-lite-latest` é cobrado pelo modelo para o qual aponta). Tokens × preço do plano pago = US$; × cotação = R$. A tabela de preços e a conta ficam num módulo puro, `lib/v2/custos.js`, com testes (`npm run testar:custos`).
+- **De onde vem o número:** cada resposta do Gemini traz os tokens usados e o modelo que respondeu de fato (`modelVersion`; o apelido `gemini-flash-lite-latest` é cobrado pelo modelo para o qual aponta). Tokens × preço do plano pago = US$; × cotação = R$. A tabela de preços e a conta ficam num módulo puro, `src/lib/ia/custos.js`, com testes (`npm run testar:custos`).
 - **Honestidade nos casos difíceis:** modelo fora da tabela usa o preço da família, o mais caro, e fica marcado como estimado. Modelo desconhecido fica sem preço, nunca zero. O pensamento é cobrado como saída, e a voz tem preço de áudio.
 - **Onde fica registrado:** cada transação grava o custo no próprio evento (criar baralho, acrescentar palavras, gravar áudios, analisar). A rota de voz devolve o custo num cabeçalho, porque a resposta é o próprio áudio.
 - **No painel:** custo médio de cada transação, custo de um baralho completo (criar + 2 gravações por palavra), projeção para 1.000 baralhos e a economia do banco de palavras.
@@ -570,6 +570,21 @@ A lição: cada etapa (site → fila → worker → banco → baralho) precisava
 **Ocultar cartas (08/12).** Na prévia, um ícone de olho tira a carta do estudo sem apagar o histórico. Ela fica marcada como suspensa "pela pessoa", diferente da suspensão automática de quando uma faceta é desligada, e por isso ligar ou desligar áudio, frase ou imagem não a traz de volta.
 
 **Provedor de texto (07–08/12).** O Gemini deu 503/504 várias vezes. Testei trocar: OpenAI (pago, a conta sairia da minha chave para todos os visitantes), Groq e OpenRouter (grátis, mas não funcionaram bem para mim). Fiquei no Gemini, com o modelo certo para cada etapa: 3.5 Flash só para escolher as palavras (uma chamada por baralho) e Flash-Lite para o resto, com tempo-limite menor para passar logo para o reserva. O código ficou pronto para outro provedor no formato da OpenAI: basta a chave. Quando todos os modelos do Google caem juntos, só um provedor de outra empresa resolve; é o próximo passo se voltar a acontecer.
+
+## Organização das pastas (28/12)
+O `lib/v2` tinha crescido para 34 arquivos no mesmo nível, com criação de cartas, estudo, áudio, banco e painel misturados. Os arquivos mudaram de lugar, sem mudar o comportamento do app. Os links deste diário já apontam para os lugares novos.
+
+| Decisão | Por quê |
+|---|---|
+| `src/features` e `src/lib` | O que o produto faz fica separado da infraestrutura (login, dados, IA) |
+| `modulo1-palavras.js`, `modulo2-facetas.js`, `modulo3-pontes.js` | O nome diz a ordem e o que cada módulo entrega |
+| `banco.js` virou `repositorio.js` | Guarda os baralhos da pessoa; não é um dos acervos compartilhados (`bancoPalavras`, `bancoAudios`, `bancoImagens`) |
+| Um só `idiomas.js` | O antigo arquivo da v1 só era lido pelo da v2 |
+| `/api/voz` virou `/api/v2/voz` | Todos os endpoints do produto ficam juntos. O endereço antigo continua respondendo |
+| `v1-python/` virou `legado/` | "v1" e "v2" passam a falar só das versões do site |
+| Testes em `tests/`, com `npm test` | Um comando roda todas as suítes |
+
+O banco do navegador continua se chamando `karta-v2`: trocar o nome faria quem usa sem conta perder o acesso aos baralhos.
 
 ## Próximas etapas
 - [x] Áudio de cada carta (Gemini TTS, com a voz do navegador como plano B)

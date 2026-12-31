@@ -1,4 +1,4 @@
-// Baixa a lista oficial de vocabulário do HSK e gera lib/v2/dados/hsk.js
+// Baixa a lista oficial de vocabulário do HSK e gera src/features/criacao/dados/hsk.js
 // Fonte: github.com/drkameleon/complete-hsk-vocabulary (licença MIT)
 // Uso (uma vez só; o arquivo gerado vai para o git):  npm run baixar:hsk
 //
@@ -25,10 +25,10 @@ for (const e of lista) {
 const total = Object.keys(mapa).length;
 if (total < 5000) { console.log(`Só ${total} palavras reconhecidas: o formato da fonte deve ter mudado. Nada foi gravado.`); process.exit(1); }
 
-writeFileSync("lib/v2/dados/hsk.js",
+writeFileSync("src/features/criacao/dados/hsk.js",
   `// Gerado por scripts/baixar-hsk.mjs a partir de github.com/drkameleon/complete-hsk-vocabulary (licença MIT).\n` +
   `// Palavra → nível do HSK 2.0 (1 a 6); 7 = só na lista do HSK 3.0 (acima do HSK 6). Não edite à mão.\n` +
   `export default ${JSON.stringify(mapa)};\n`);
 const porNivel = Object.values(mapa).reduce((c, n) => ((c[n] = (c[n] || 0) + 1), c), {});
-console.log(`Gravado lib/v2/dados/hsk.js: ${total} palavras. Por nível:`, porNivel);
+console.log(`Gravado src/features/criacao/dados/hsk.js: ${total} palavras. Por nível:`, porNivel);
 for (const p of ["西瓜", "苹果", "橙子", "析璉", "节林"]) console.log(`  ${p}: ${mapa[p] ?? "fora da lista"}`);
