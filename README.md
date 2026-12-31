@@ -8,6 +8,16 @@ Baralhos de flashcards de idiomas gerados por IA. Você escolhe o idioma, o nív
 
 ![Criando um baralho por tema](docs/screenshots/v2-tema.gif)
 
+**Onde está cada coisa** ([mapa completo](#estrutura)):
+
+| Pasta | O que tem |
+|---|---|
+| [`src/app`](src/app) | telas e rotas (Next.js) |
+| [`src/features`](src/features) | o que o Karta faz: criação das cartas, estudo, áudio, imagens. Comece por [`criacao`](src/features/criacao) |
+| [`src/lib`](src/lib) | o que o sustenta: login, dados, provedores de IA |
+| [`worker`](worker) | escolha das fotos (Python) |
+| [`tests`](tests) · [`docs`](docs) | testes e documentação |
+
 ## Origem
 O Karta começou como uma nova interface para o [Agente_Flashcards_Mandarim](https://github.com/SanchesPinto/Agente_Flashcards_Mandarim), pipeline em Python de **Gabriel Pinto** (OpenAI, Pexels, edge-tts e genanki). O escopo vem desse projeto: cartas com pinyin e frase de exemplo, áudio separado para palavra e frase, exportação para o Anki e, numa branch de junho/2026, suporte a inglês e francês com configuração por idioma.
 
